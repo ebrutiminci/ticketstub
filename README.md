@@ -1,6 +1,10 @@
 # ticketstub
 
-Turn boring PDF bus, train and flight tickets into keepsake tickets. Six styles: Transfer (old city transit slip, AM blue / PM orange), Holo (holographic boarding pass), Scenic (landscape card whose sky follows your departure time), Station (pastel ticket whose clock shows your departure), Relic (a very old, yellowed, worn ticket) and Riso (two-colour risograph print).
+Turn boring PDF bus, train and flight tickets, and hotel bookings, into keepsake tickets.
+
+- **Trip styles:** Transfer, Holo, Scenic, Station, Railroad, Deco, Mono Pass, Editorial, Relic, Riso
+- **Stay styles:** Key Tag, Luggage Label, Holo, Station, Deco, Editorial, Relic
+- Trip or stay is detected automatically (check-in / check-out, nights, room…) and can be switched by hand.
 
 - **Drop a PDF or screenshot.** Carrier, route, date, times, seat, booking ref and passenger are guessed from the PDF text (English, German, Turkish, Italian, French, Spanish, Slovenian labels). Everything stays editable.
 - **The barcode is kept.** The QR / Aztec / PDF417 code is cut out of the original page pixel for pixel, so the new ticket should still scan. If a ticket has several codes (e.g. a "download our app" QR), the one containing the booking number wins. No barcode → souvenir version.
