@@ -25,6 +25,12 @@ export const STYLES = {
     swatch: 'radial-gradient(circle at 50% 45%, #fff 0 28%, #f2b3c3 30%)',
     story: { bg: ['#f8d3dc', '#e98fa8'], ink: '#5a1e3a' },
   },
+  relic: {
+    name: 'Relic',
+    desc: 'Very old, yellowed and worn',
+    swatch: 'radial-gradient(circle at 70% 30%, rgba(120,70,20,.4) 0 3px, transparent 6px), radial-gradient(#ecd795, #c89a50)',
+    story: { bg: ['#3b2a1a', '#7a5a35'], ink: '#f1dfb0' },
+  },
   riso: {
     name: 'Riso',
     desc: 'Two-colour risograph print',
@@ -341,7 +347,61 @@ function riso(v, bc) {
   </div>`;
 }
 
-const TEMPLATES = { transfer, holo, scenic, station, riso };
+/* ---------- Relic ---------- */
+
+// small seeded PRNG so a ticket's torn edges stay the same between renders
+function rng(seed) {
+  let a = [...String(seed)].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 2654435761) >>> 0, 1779033703);
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// ragged outline with a bite torn out of the top-right corner
+function raggedEdge(W, H, seed) {
+  const r = rng(seed);
+  const j = (n) => (r() * n).toFixed(1);
+  const pts = [];
+  for (let x = 0; x < W - 74; x += 12) pts.push(`${x}px ${j(4)}px`);
+  pts.push(`${W - 70}px ${j(3)}px`, `${W - 58}px 9px`, `${W - 50}px 6px`, `${W - 40}px 19px`, `${W - 31}px 17px`, `${W - 22}px 31px`, `${W - 12}px 36px`, `${W - 7}px 50px`, `${W}px 58px`);
+  for (let y = 70; y < H; y += 12) pts.push(`${(W - r() * 4).toFixed(1)}px ${y}px`);
+  for (let x = W; x > 0; x -= 12) pts.push(`${x}px ${(H - r() * 4).toFixed(1)}px`);
+  for (let y = H; y > 0; y -= 12) pts.push(`${j(4)}px ${y}px`);
+  return `polygon(${pts.join(',')})`;
+}
+
+function relic(v, bc) {
+  const W = 720, H = 360;
+  const clip = raggedEdge(W, H, v.serial);
+  const hole = 'radial-gradient(circle at 34px 300px, #0000 7px, #000 7.5px)'; // ticket collector's punch
+  const date = v.day !== '--' ? `${v.day} ${v.mon}` : '— —';
+  return `
+  <div class="ticket t-relic ${sizeClass(v.from, v.to)}" style="clip-path:${clip};-webkit-mask:${hole};mask:${hole}">
+    <div class="re-frame"></div>
+    <div class="re-serial">Nº ${esc(v.serial)}</div>
+    <div class="re-main">
+      <div class="re-kicker">Single journey · Third class</div>
+      <div class="re-issued ellip">Issued by ${esc(v.op || 'the Company')}</div>
+      <div class="re-city ellip">${esc(v.from)}</div>
+      <div class="re-to">to</div>
+      <div class="re-city ellip">${esc(v.to)}</div>
+      <div class="re-details">Departs ${esc(v.dep)} · Arrives ${esc(v.arr)} · Seat ${esc(v.seat)}</div>
+      <div class="re-fine">Available on day of issue only. Not transferable.</div>
+    </div>
+    <div class="re-side">
+      <div class="re-stamp"><b>${esc(date)}</b><span>${esc(v.year)} · ${esc(v.fc)}</span></div>
+      <div class="re-label${bc ? '' : ' none'}">${barcode(bc, 'Souvenir<small>not valid for travel</small>')}</div>
+    </div>
+    <div class="re-fade"></div>
+    <div class="re-age"></div>
+  </div>`;
+}
+
+const TEMPLATES = { transfer, holo, scenic, station, relic, riso };
 
 export function renderTicket(style, data, bc) {
   const t = TEMPLATES[style] || transfer;
