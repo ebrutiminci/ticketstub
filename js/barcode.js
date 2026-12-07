@@ -5,6 +5,7 @@ const FORMATS = ['qr_code', 'aztec', 'pdf417', 'data_matrix'];
 
 export async function findBarcode(canvas, hint = {}) {
   let hits = await viaDetector(canvas);
+  if (!hits.length) hits = await viaZxing(canvas);
   if (!hits.length) hits = viaJsQR(canvas);
   if (!hits.length) return null;
   return crop(canvas, pickBoarding(hits, canvas, hint));
@@ -43,6 +44,39 @@ async function viaDetector(canvas) {
       return { x: r.x, y: r.y, w: r.width, h: r.height, format: b.format, raw: b.rawValue };
     });
   } catch {
+    return [];
+  }
+}
+
+// zxing-wasm: works in every browser and reads Aztec / PDF417 / Data Matrix too
+// (rail tickets such as ÖBB, DB, SNCF use Aztec). The .wasm loads from jsDelivr on first use.
+const ZX_FORMATS = { QRCode: 'qr_code', Aztec: 'aztec', PDF417: 'pdf417', DataMatrix: 'data_matrix' };
+async function viaZxing(canvas) {
+  const zx = globalThis.ZXingWASM;
+  if (!zx?.readBarcodes) return [];
+  try {
+    const k = Math.min(1, 2200 / Math.max(canvas.width, canvas.height));
+    const src = document.createElement('canvas');
+    src.width = Math.round(canvas.width * k);
+    src.height = Math.round(canvas.height * k);
+    const ctx = src.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(canvas, 0, 0, src.width, src.height);
+    const found = await zx.readBarcodes(ctx.getImageData(0, 0, src.width, src.height), {
+      formats: Object.keys(ZX_FORMATS),
+      tryHarder: true,
+      maxNumberOfSymbols: 4,
+    });
+    return found
+      .filter((b) => b.isValid)
+      .map((b) => {
+        const p = b.position;
+        const pts = [p.topLeft, p.topRight, p.bottomLeft, p.bottomRight];
+        const xs = pts.map((q) => q.x / k), ys = pts.map((q) => q.y / k);
+        const x = Math.min(...xs), y = Math.min(...ys);
+        return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y, format: ZX_FORMATS[b.format] || 'barcode', raw: b.text };
+      });
+  } catch (err) {
+    console.warn('[ticketstub] zxing failed', err);
     return [];
   }
 }

@@ -18,14 +18,17 @@ async function readPdf(file) {
   const data = new Uint8Array(await file.arrayBuffer());
   const pdf = await globalThis.pdfjsLib.getDocument({ data }).promise;
   const lines = [];
+  const rows = [];
   const pages = [];
   for (let p = 1; p <= Math.min(pdf.numPages, 3); p++) {
     const page = await pdf.getPage(p);
     const tc = await page.getTextContent();
-    lines.push(...toLines(tc.items));
+    const r = toRowsAndLines(tc.items);
+    lines.push(...r.lines);
+    rows.push(...r.rows);
     pages.push(page);
   }
-  const fields = parseFields(lines);
+  const fields = parseFields(lines, undefined, rows);
   let barcode = null;
   for (const page of pages) {
     barcode = await findBarcode(await renderPage(page), { ref: fields.ref });
@@ -58,9 +61,11 @@ async function readImage(file) {
 
 /* ---------- PDF text items → reading-order lines ---------- */
 
-// Groups pdf.js text items into rows by y, then splits a row into
-// separate "lines" wherever there is a wide horizontal gap (table columns).
-export function toLines(items) {
+// Groups pdf.js text items into rows by y. Each row is returned whole (`rows`)
+// and also split wherever there is a wide horizontal gap (`lines`), because
+// tickets are full of tables: label/value lookups work best on the cells,
+// "LJUBLJANA -> BRATISLAVA 16.12 14:10" style patterns work best on whole rows.
+export function toRowsAndLines(items) {
   const rows = [];
   for (const it of items) {
     if (!it.str || !it.str.trim()) continue;
@@ -72,26 +77,35 @@ export function toLines(items) {
     row.items.push({ x, w: it.width || 0, str: it.str });
   }
   rows.sort((a, b) => b.y - a.y);
-  const out = [];
+  const lines = [];
+  const whole = [];
+  const clean = (s) => s.replace(/\s+/g, ' ').trim();
   for (const row of rows) {
     row.items.sort((a, b) => a.x - b.x);
     let cur = '';
+    let all = '';
     let end = null;
     for (const it of row.items) {
       const gap = end === null ? 0 : it.x - end;
       if (end !== null && gap > Math.max(18, row.h * 2.2)) {
-        out.push(cur);
+        lines.push(cur);
         cur = '';
+        all += ' ';
       } else if (end !== null && gap > 0.8 && !cur.endsWith(' ') && !it.str.startsWith(' ')) {
         cur += ' ';
+        all += ' ';
       }
       cur += it.str;
+      all += it.str;
       end = it.x + it.w;
     }
-    out.push(cur);
+    lines.push(cur);
+    whole.push(all);
   }
-  return out.map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  return { lines: lines.map(clean).filter(Boolean), rows: whole.map(clean).filter(Boolean) };
 }
+
+export const toLines = (items) => toRowsAndLines(items).lines;
 
 /* ---------- field heuristics ---------- */
 
@@ -245,18 +259,39 @@ function findLabeledPlace(L, labels) {
 }
 
 const CITY = "\\p{Lu}[\\p{L}.' ]{1,40}?";
+// words that show up around arrows but are not places ("Zug -> IR 318")
+const NOT_PLACE = /^(zug|train|tren|treno|bus|coach|ir|ic|ice|ec|en|rj|rjx|rex|re|tgv|via|über|uber|flight|line|route|linie|hinfahrt|rückfahrt|outbound|return|nach|von|to|from)$/i;
+const placeOk = (s) => {
+  const t = s.trim();
+  return t.replace(/[^\p{L}]/gu, '').length >= 3 && !NOT_PLACE.test(t) && !NOT_PLACE.test(t.split(' ')[0]);
+};
+
+// returns { from, to, row } for the first believable "A → B" in the text
 function findArrow(L) {
-  const arrow = new RegExp(`(${CITY})\\s*(?:→|⟶|➝|➔|->|—>|=>|»|›)\\s*(${CITY})(?=$|[^\\p{L}.' ])`, 'u');
+  const arrow = new RegExp(`(${CITY})\\s*(?:→|⟶|➝|➔|->|—>|=>|»|›)\\s*(${CITY})(?=$|[^\\p{L}.' ])`, 'gu');
   const dash = /^(\p{Lu}[\p{L}.' ]{1,30})\s+[–—-]\s+(\p{Lu}[\p{L}.' ]{1,30})$/u;
   for (const line of L) {
-    const m = arrow.exec(line);
-    if (m) return [m[1], m[2]];
+    for (const m of line.matchAll(arrow)) {
+      if (placeOk(m[1]) && placeOk(m[2])) return { from: m[1].trim(), to: m[2].trim(), row: line, at: m.index, end: m.index + m[0].length };
+    }
   }
   for (const line of L) {
     const m = dash.exec(line);
-    if (m && m[1].split(' ').length <= 3 && m[2].split(' ').length <= 3) return [m[1], m[2]];
+    if (m && m[1].split(' ').length <= 3 && m[2].split(' ').length <= 3 && placeOk(m[1]) && placeOk(m[2]))
+      return { from: m[1].trim(), to: m[2].trim(), row: line, at: -1, end: -1 };
   }
   return null;
+}
+
+// a table row like "Ljubljana 16.12.2026 07:42 IR 318"
+function findTableStops(rows) {
+  const re = new RegExp(`^(\\p{L}[\\p{L}\\p{N} .()'/-]*?)\\s+\\d{1,2}\\.\\d{1,2}\\.(?:\\d{2,4})?\\s+(${T})`, 'u');
+  const stops = [];
+  for (const r of rows) {
+    const m = re.exec(r);
+    if (m && placeOk(m[1])) stops.push({ place: m[1], time: normTime(m[2]) });
+  }
+  return stops;
 }
 
 export function cleanCity(s) {
@@ -270,6 +305,7 @@ export function cleanCity(s) {
     .trim();
   const words = c.split(' ');
   if (words.length > 3) c = words.slice(0, 3).join(' ');
+  if (c.length > 3 && c === c.toUpperCase()) c = c.toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase());
   return c;
 }
 
@@ -299,15 +335,31 @@ function labelValue(L, labels, { same, next = same, ahead = 1, ok = () => true }
 
 const LABEL_SEAT = 'seat|sitzplatz|platz|koltuk|posto|place|sedež|sedez|asiento|sitz';
 const LABEL_REF =
-  'booking number|booking reference|booking code|booking id|booking no|reservation number|reservation code|confirmation number|confirmation code|order number|ticket number|buchungsnummer|buchungscode|auftragsnummer|rezervasyon|pnr|codice prenotazione|référence|reference|localizador|številka rezervacije|ref';
+  'zur buchung|ticketcode|ticket code|confirmation code|booking number|booking reference|booking code|booking id|booking no|reservation number|reservation code|confirmation number|confirmation code|order number|ticket number|buchungsnummer|buchungscode|auftragsnummer|rezervasyon|pnr|codice prenotazione|référence|reference|localizador|številka rezervacije|ref';
 const LABEL_PAX =
   'passengers|passenger|travellers|traveller|traveler|fahrgast|reisender|reisende|yolcu adı|yolcu|passeggero|passager|potnik|pasajero|name|adults|adult|erwachsene|erwachsener|yetişkin|adulto|adulte|odrasli|odrasla oseba';
 const NOT_A_NAME =
-  /(direction|route|platform|seat|operated|station|terminal|gate|class|coach|wagon|economy|business|luggage|bag|ticket|booking|price|total|valid|richtung|linie|gleis|sitz|koltuk|peron|information|boarding)/i;
+  /(direction|route|platform|seat|operated|station|terminal|gate|class|coach|wagon|economy|business|luggage|bag|ticket|booking|price|total|valid|richtung|linie|gleis|sitz|koltuk|peron|information|boarding|datum|zeit|von|nach|klasse|preis|fahrschein|zugbindung|hinfahrt|haltestelle|date|time|from|fare|sparschiene|komfort|tarif)/i;
+const NAME_RE = /^(?:\d+\s*[:.)]?\s*)?([\p{L}'’-]{2,}(?:\s+[\p{L}'’-]{2,}){1,3})$/u;
+
+// "TIMINCI EBRU" / "01 ERWACHSENER": the name sits just above a passenger count
+function nameBeforeCount(L) {
+  const count = /^\d{1,2}\s*(?:x\s*)?(adults?|erwachsene[r]?|yetişkin|adulti?|adultes?|odrasl\p{L}*|persons?|personen)\b/iu;
+  for (let i = 1; i < L.length; i++) {
+    if (!count.test(L[i])) continue;
+    for (let j = i - 1; j >= Math.max(0, i - 3); j--) {
+      const m = NAME_RE.exec(L[j]);
+      if (m && !NOT_A_NAME.test(m[1])) return m[1];
+    }
+  }
+  return '';
+}
+
 const titleCase = (s) => s.toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase());
 
-export function parseFields(lines, today) {
+export function parseFields(lines, today, rows = lines) {
   const L = lines.map((s) => String(s).replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const R = rows.map((s) => String(s).replace(/\s+/g, ' ').trim()).filter(Boolean);
   const text = L.join('\n');
   const f = {};
 
@@ -316,20 +368,40 @@ export function parseFields(lines, today) {
 
   const stops = findStops(L);
   const placed = stops.filter((s) => s.place);
-  const arrow = findArrow(L);
-  f.from = cleanCity(findLabeledPlace(L, LABEL_FROM) || (arrow && arrow[0]) || (placed[0] && placed[0].place));
+  const table = findTableStops(R);
+  const arrow = findArrow(R) || findArrow(L);
+  f.from = cleanCity(findLabeledPlace(L, LABEL_FROM) || (arrow && arrow.from) || (placed[0] && placed[0].place) || (table[0] && table[0].place));
   f.to = cleanCity(
-    findLabeledPlace(L, LABEL_TO) || (arrow && arrow[1]) || (placed.length > 1 && placed[placed.length - 1].place),
+    findLabeledPlace(L, LABEL_TO) ||
+      (arrow && arrow.to) ||
+      (placed.length > 1 && placed[placed.length - 1].place) ||
+      (table.length > 1 && table[table.length - 1].place),
   );
 
-  const range = L.map((l) => TIME_RANGE.exec(l)).find(Boolean);
+  // times: explicit range, then times around the arrow in the same row, then itinerary stops
+  const range = R.map((l) => TIME_RANGE.exec(l)).find(Boolean) || L.map((l) => TIME_RANGE.exec(l)).find(Boolean);
+  const timeRe = new RegExp(`(?<![\\d:])(${T})(?![\\d:])`, 'g');
+  let aDep = '', aArr = '';
+  if (arrow && arrow.at >= 0) {
+    const before = [...arrow.row.slice(0, arrow.at).matchAll(timeRe)].pop();
+    const after = timeRe.exec(arrow.row.slice(arrow.end));
+    if (before) aDep = normTime(before[1]);
+    if (after) aArr = normTime(after[1]);
+  }
   if (range) {
     f.dep = normTime(range[1]);
     f.arr = normTime(range[2]);
+  } else if (aDep || aArr) {
+    f.dep = aDep;
+    f.arr = aArr;
   } else if (stops.length) {
     f.dep = stops[0].time;
     if (stops.length > 1) f.arr = stops[stops.length - 1].time;
+  } else if (table.length) {
+    f.dep = table[0].time;
+    if (table.length > 1) f.arr = table[table.length - 1].time;
   }
+  if (!f.arr && table.length > 1) f.arr = table[table.length - 1].time;
   f.dep ||= labeledTime(L, DEP_TIME_LABEL);
   f.arr ||= labeledTime(L, ARR_TIME_LABEL);
 
@@ -339,12 +411,12 @@ export function parseFields(lines, today) {
     ahead: 5,
   });
   f.ref = labelValue(L, LABEL_REF, {
-    same: /^#?\s*(\d[\d ]{4,22}\d|[A-Z0-9][A-Z0-9-]{4,24})(?![\w])/,
+    same: /^#?\s*(\d[\d .]{4,22}\d|[A-Z0-9][A-Z0-9-]{4,24})(?![\w])/,
     ahead: 2,
     // must contain a digit, unless it is a 6-letter airline PNR
     ok: (v) => /\d/.test(v) || /^[A-Z]{6}$/.test(v),
   });
-  const pax = labelValue(L, LABEL_PAX, {
+  const pax = nameBeforeCount(L) || labelValue(L, LABEL_PAX, {
     same: /^(?:\d+\s*[:.)]?\s*)?([\p{L}'’-]{2,}(?:\s+[\p{L}'’-]{2,}){1,3})$/u,
     ahead: 5,
     ok: (v) => !NOT_A_NAME.test(v),
