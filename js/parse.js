@@ -28,13 +28,14 @@ async function readPdf(file) {
     rows.push(...r.rows);
     pages.push(page);
   }
-  const fields = parseFields(lines, undefined, rows);
+  const kind = detectKind(lines);
+  const fields = kind === 'stay' ? parseStay(lines, undefined, rows) : parseFields(lines, undefined, rows);
   let barcode = null;
   for (const page of pages) {
     barcode = await findBarcode(await renderPage(page), { ref: fields.ref });
     if (barcode) break;
   }
-  return { fields, barcode, lines, kind: 'pdf' };
+  return { fields, barcode, lines, kind, source: 'pdf' };
 }
 
 async function renderPage(page) {
@@ -56,7 +57,7 @@ async function readImage(file) {
   canvas.width = bmp.width;
   canvas.height = bmp.height;
   canvas.getContext('2d').drawImage(bmp, 0, 0);
-  return { fields: {}, barcode: await findBarcode(canvas), lines: [], kind: 'image' };
+  return { fields: {}, barcode: await findBarcode(canvas), lines: [], kind: null, source: 'image' };
 }
 
 /* ---------- PDF text items → reading-order lines ---------- */
@@ -118,6 +119,7 @@ const CARRIERS = [
   'Transavia', 'ITA Airways', 'LOT', 'Croatia Airlines', 'Kamil Koç', 'Metro Turizm', 'Pamukkale Turizm',
 ];
 const AGGREGATORS = ['Omio', 'Trainline', 'Booking.com', 'Rome2Rio', 'Kiwi.com', 'Busbud', 'Obilet', 'Enuygun'];
+const STAY_PLATFORMS = ['Booking.com', 'Airbnb', 'Hotels.com', 'Expedia', 'Agoda', 'Hostelworld', 'Vrbo', 'Trip.com', 'HRS', 'Tatilsepeti', 'Etstur', 'Jolly Tur'];
 
 const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -425,5 +427,181 @@ export function parseFields(lines, today, rows = lines) {
   if (f.seat) f.seat = f.seat.replace(/\s/g, '');
   if (f.ref) f.ref = f.ref.replace(/\s/g, '');
   if (pax) f.passenger = pax === pax.toLowerCase() || pax === pax.toUpperCase() ? titleCase(pax) : pax;
+  return Object.fromEntries(Object.entries(f).filter(([, v]) => v));
+}
+
+
+/* =========================================================
+   Stays (hotel / apartment bookings)
+   ========================================================= */
+
+const STAY_WORDS =
+  /(check-?\s?in|check-?\s?out|checkout|\bnights?\b|\brooms?\b|\bhotel\b|hostel|apartment|accommodation|\bproperty\b|airbnb|hostelworld|giriş tarihi|çıkış tarihi|\bgece\b|\boda\b|\botel\b|anreise|abreise|übernachtung|\bzimmer\b|unterkunft|prijava|odjava|nočitev|soggiorno|\bcamera\b|chambre|séjour|alojamiento|habitación)/gi;
+const TRAVEL_WORDS =
+  /(departure|arrival|\bseat\b|platform|boarding|\bbus\b|\btrain\b|flight|\bgate\b|\bcoach\b|\broute\b|abfahrt|ankunft|gleis|fahrschein|\bsefer\b|kalkış|varış|peron|koltuk|binario|carrozza|vagon|wagen|haltestelle)/gi;
+const CHECKIN_RE = /(check-?\s?in|giriş|anreise|ankunft am|prijava|arrivo|arrivée|llegada|einchecken)/i;
+const CHECKOUT_RE = /(check-?\s?out|checkout|çıkış|abreise|odjava|partenza|départ|salida|auschecken)/i;
+
+export function detectKind(lines) {
+  const t = lines.join('\n');
+  const stay = (t.match(STAY_WORDS) || []).length;
+  const travel = (t.match(TRAVEL_WORDS) || []).length;
+  if (CHECKIN_RE.test(t) && CHECKOUT_RE.test(t) && stay >= travel * 0.6) return 'stay';
+  return stay >= travel * 2 + 3 ? 'stay' : 'travel';
+}
+
+// 14:00, 2:00 PM, 2 PM, 14.00 Uhr
+function timesIn(line) {
+  const out = [];
+  const re = /(?<![\d:.])(\d{1,2})(?:[:.](\d{2}))?\s*(a\.?m\.?|p\.?m\.?|uhr|h\b)?(?![\d:])/gi;
+  for (const m of line.matchAll(re)) {
+    const hasMin = m[2] !== undefined;
+    const ap = (m[3] || '').toLowerCase().replace(/\./g, '');
+    if (!hasMin && !(ap === 'am' || ap === 'pm')) continue; // a bare number is not a time
+    if (hasMin && m[0].includes('.') && !ap) continue; // 18.12 is a date, not a time
+    let h = +m[1];
+    const min = hasMin ? +m[2] : 0;
+    if (ap === 'pm' && h < 12) h += 12;
+    if (ap === 'am' && h === 12) h = 0;
+    if (h > 23 || min > 59) continue;
+    out.push({ t: `${pad(h)}:${pad(min)}`, i: m.index, line });
+  }
+  return out;
+}
+
+// every date in a line, with or without a year ("Thu, Jan 7  Sun, Jan 10")
+function datesInLine(line, today = new Date()) {
+  const out = [];
+  const push = (m, v) => {
+    const i = m.index, len = m[0].length;
+    if (v && !out.some((o) => i < o.i + o.len && o.i < i + len)) out.push({ i, len, v });
+  };
+  const next = (day, mo) => {
+    let y = today.getFullYear();
+    if (new Date(y, mo - 1, day) < new Date(y, today.getMonth(), today.getDate() - 1)) y++;
+    return iso(y, mo, day);
+  };
+  for (const m of line.matchAll(/(\d{4})-(\d{2})-(\d{2})/g)) push(m, iso(+m[1], +m[2], +m[3]));
+  for (const m of line.matchAll(/(?<!\d)(\d{1,2})[./](\d{1,2})[./](\d{4}|\d{2})(?!\d)/g)) {
+    let d = +m[1], mo = +m[2];
+    if (mo > 12 && d <= 12) [d, mo] = [mo, d];
+    push(m, iso(+m[3], mo, d));
+  }
+  for (const m of line.matchAll(/(?<!\d)(\d{1,2})\.?\s+(\p{L}{3,})\.?,?\s+(\d{4})/gu)) {
+    const mo = monthFromWord(m[2]);
+    if (mo) push(m, iso(+m[3], mo, +m[1]));
+  }
+  for (const m of line.matchAll(/(\p{L}{3,})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})/gu)) {
+    const mo = monthFromWord(m[1]);
+    if (mo) push(m, iso(+m[3], mo, +m[2]));
+  }
+  for (const m of line.matchAll(/(?<![\d.])(\d{1,2})\.?\s+(\p{L}{3,})\.?(?![\p{L}])/gu)) {
+    const mo = monthFromWord(m[2]);
+    if (mo) push(m, next(+m[1], mo));
+  }
+  for (const m of line.matchAll(/(\p{L}{3,})\.?\s+(\d{1,2})(?![\d:.])/gu)) {
+    const mo = monthFromWord(m[1]);
+    if (mo) push(m, next(+m[2], mo));
+  }
+  for (const m of line.matchAll(/(?<![\d.:])(\d{1,2})\.(\d{1,2})\.(?!\d)/g)) push(m, next(+m[1], +m[2]));
+  return out.sort((x, y) => x.i - y.i).map((o) => o.v);
+}
+
+function windowAfter(L, re, size = 10) {
+  const i = L.findIndex((l) => re.test(l));
+  return i < 0 ? [] : L.slice(i, i + size);
+}
+
+const PROPERTY_RE =
+  /\b(hotel|hostel|hostal|inn|resort|suites?|apartments?|apartman|apartma|residence|residenz|villa|guest ?house|pension|pansiyon|otel|b&b|bed and breakfast|lodge|motel|boutique|garni|camping|aparthotel|rooms)\b/i;
+const NOT_PROPERTY =
+  /(booking|confirmation|check|cancel|polic|contact|address|price|payment|tax|www|http|@|reservation|room type|your|thank|questions|message|directions|parking|breakfast|included|guest|night|total|nights|rezervasyon|onay|bestätigung|buchung|potrditev|rezervacij|conferma|prenotazione|réservation|reserva)/i;
+
+function findProperty(L) {
+  const lab = /^(property|hotel|accommodation|unterkunft|tesis|otel adı|nastanitev|struttura|hébergement|alojamiento)\s*[:：]\s*(.+)$/i;
+  for (const l of L) {
+    const m = lab.exec(l);
+    if (m && m[2].length < 60) return m[2].trim();
+  }
+  for (const l of L) {
+    if (l.length < 4 || l.length > 60 || /^\d/.test(l)) continue;
+    if (PROPERTY_RE.test(l) && !NOT_PROPERTY.test(l)) return l.replace(/[★☆*]+/g, '').trim();
+  }
+  return '';
+}
+
+const WEEKDAY_OR_MONTH = /^(mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|pzt|sal|çar|per|cum|cmt|paz|mo|di|mi|do|fr|sa|so)/i;
+function findStayCity(L) {
+  for (const l of L) {
+    if (dateInLine(l)) continue;
+    const m = /(?<![\d-])\d{4,5}\s+(\p{Lu}[\p{L}'’-]+(?:[ -]\p{Lu}[\p{L}'’-]+)?)/u.exec(l);
+    if (m && !WEEKDAY_OR_MONTH.test(m[1])) return cleanCity(m[1]);
+  }
+  return '';
+}
+
+function findRoom(L) {
+  const kind = /\b(single|double|twin|triple|quad(ruple)?|queen|king|superior|deluxe|standard|economy|comfort|classic|family|executive|junior|budget|basic|private|shared|entire)\b/i;
+  const noun = /\b(room|suite|studio|apartment|dorm|dormitory|bed|loft|home|zimmer|oda|camera|chambre|habitación|soba)\b/i;
+  for (const l of L) {
+    const t = l.replace(/^\d+\s*[x×]\s*/i, '').trim();
+    if (t.length > 60 || NOT_PROPERTY.test(t.replace(/room/i, ''))) continue;
+    if (kind.test(t) && noun.test(t)) return t;
+  }
+  return '';
+}
+
+function findGuests(text) {
+  const m = /(\d{1,2})\s*(adults?|guests?|persons?|people|yetişkin|kişi|misafir|erwachsene|gäste|personen|odrasl\p{L}*|adulti|adultes|osebi?)/iu.exec(text);
+  if (!m) return '';
+  const n = +m[1];
+  return `${n} guest${n === 1 ? '' : 's'}`;
+}
+
+const LABEL_GUEST = 'guest name|lead guest|main guest|booked by|guest|misafir adı|misafir|gast|ospite|client|huésped|gost|name';
+
+export function parseStay(lines, today = new Date(), rows = lines) {
+  const L = lines.map((s) => String(s).replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const R = rows.map((s) => String(s).replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const text = L.join('\n');
+  const f = { kind: 'stay' };
+
+  // platform it was booked on (shown as "Booked via")
+  for (const name of STAY_PLATFORMS) if (new RegExp(reEsc(name), 'i').test(text)) { f.platform = name; break; }
+
+  // dates: first two dates after the check-in label are check-in and check-out
+  // (works for "Check-in: Fri 18 Dec" lines and for side-by-side columns)
+  const win = windowAfter(L, CHECKIN_RE, 12);
+  let dates = win.flatMap((l) => datesInLine(l, today));
+  if (dates.length < 2) dates = L.filter((l) => !NOT_TRAVEL_DATE.test(l)).flatMap((l) => datesInLine(l, today));
+  dates = [...new Set(dates)];
+  if (dates[0]) f.checkin = dates[0];
+  if (dates[1]) f.checkout = dates[1];
+  if (f.checkin && f.checkout && f.checkout < f.checkin) [f.checkin, f.checkout] = [f.checkout, f.checkin];
+
+  // times: "from 14:00" for check-in, "until 11:00" for check-out
+  const FROM = /(from|after|ab|itibaren|dalle|od|desde|à partir|starting)/i;
+  const UNTIL = /(until|before|by|bis|kadar|entro|do|hasta|jusqu)/i;
+  const ciWin = windowAfter(R, CHECKIN_RE, 6).concat(win);
+  const coWin = windowAfter(L, CHECKOUT_RE, 8);
+  const ciTimes = ciWin.flatMap(timesIn);
+  const coTimes = coWin.flatMap(timesIn);
+  const before = (t, re) => re.test(t.line.slice(Math.max(0, t.i - 14), t.i));
+  f.checkinTime = (ciTimes.find((t) => before(t, FROM)) || ciTimes.find((t) => !before(t, UNTIL)) || {}).t;
+  f.checkoutTime = (coTimes.find((t) => before(t, UNTIL)) || coTimes.find((t) => !before(t, FROM) && t.t !== f.checkinTime) || {}).t;
+
+  f.property = findProperty(L);
+  f.city = findStayCity(L);
+  f.room = findRoom(L);
+  f.guests = findGuests(text);
+  f.ref = labelValue(L, LABEL_REF, {
+    same: /^#?\s*(\d[\d .]{4,22}\d|[A-Z0-9][A-Z0-9-]{4,24})(?![\w])/,
+    ahead: 2,
+    ok: (v) => /\d/.test(v) || /^[A-Z]{6}$/.test(v),
+  });
+  if (f.ref) f.ref = f.ref.replace(/\s/g, '');
+  const guest = labelValue(L, LABEL_GUEST, { same: NAME_RE, ahead: 3, ok: (v) => !NOT_A_NAME.test(v) && !/(room|night|adult|check)/i.test(v) });
+  if (guest) f.passenger = guest === guest.toLowerCase() || guest === guest.toUpperCase() ? titleCase(guest) : guest;
+
   return Object.fromEntries(Object.entries(f).filter(([, v]) => v));
 }

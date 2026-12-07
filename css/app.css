@@ -124,11 +124,27 @@ body {
 .status.err { color: #b3261e; }
 
 /* ---------- fields ---------- */
-.fields {
+.step-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.step-head h2 { margin: 0; }
+.kind { display: inline-flex; padding: 3px; border-radius: 999px; background: #efe6d6; border: 1px solid var(--line); }
+.kind button {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  border: 0;
+  border-radius: 999px;
+  padding: 5px 14px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.kind button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.fields .group {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
+.fields .group[hidden] { display: none; }
 .fields label {
   display: flex;
   flex-direction: column;

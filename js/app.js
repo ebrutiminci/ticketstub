@@ -1,9 +1,12 @@
 import { readTicketFile } from './parse.js';
-import { renderTicket, STYLES, viewModel } from './render.js';
+import { renderTicket, STYLES, viewModel, stylesFor } from './render.js';
 import { sampleQr } from './barcode.js';
 
 const $ = (s) => document.querySelector(s);
-const KEYS = ['operator', 'from', 'to', 'date', 'dep', 'arr', 'seat', 'ref', 'passenger'];
+const KEYS = [
+  'operator', 'from', 'to', 'date', 'dep', 'arr', 'seat', 'ref', 'passenger',
+  'platform', 'property', 'city', 'checkin', 'checkinTime', 'checkout', 'checkoutTime', 'room', 'roomNo', 'guests',
+];
 
 const serial = String(Math.floor(100000 + Math.random() * 900000));
 
@@ -25,11 +28,27 @@ const SAMPLE = {
   passenger: 'Ada Traveller',
 };
 
+const SAMPLE_STAY = {
+  platform: 'Booking.com',
+  property: 'Hotel Lipa',
+  city: 'Ljubljana',
+  checkin: isoInDays(11),
+  checkinTime: '14:00',
+  checkout: isoInDays(14),
+  checkoutTime: '11:00',
+  room: 'Superior Double Room',
+  roomNo: '214',
+  guests: '2 guests',
+};
+
 const state = {
+  kind: 'travel',
   style: 'transfer',
-  data: { ...SAMPLE },
+  lastStyle: { travel: 'transfer', stay: 'keytag' },
+  data: { ...SAMPLE, ...SAMPLE_STAY },
   barcode: globalThis.qrcode ? sampleQr('TICKETSTUB SAMPLE - NOT A REAL TICKET') : null,
   showBarcode: true,
+  sample: true,
 };
 
 const host = $('#ticketHost');
@@ -38,8 +57,14 @@ const stage = $('#stage');
 
 /* ---------------- rendering ---------------- */
 
+function currentBarcode() {
+  if (!state.showBarcode) return null;
+  if (state.sample && state.kind === 'stay') return null; // the sample QR is a bus ticket's
+  return state.barcode;
+}
+
 function render() {
-  host.innerHTML = renderTicket(state.style, { ...state.data, serial }, state.showBarcode ? state.barcode : null);
+  host.innerHTML = renderTicket(state.style, { ...state.data, kind: state.kind, serial }, currentBarcode());
   fit();
 }
 
@@ -61,18 +86,34 @@ document.fonts?.ready.then(fit);
 
 /* ---------------- form ---------------- */
 
-const inputs = Object.fromEntries([...document.querySelectorAll('[data-key]')].map((el) => [el.dataset.key, el]));
+const inputs = [...document.querySelectorAll('#fields [data-key]')];
 
 function fillForm() {
-  for (const k of KEYS) inputs[k].value = state.data[k] || '';
+  for (const el of inputs) el.value = state.data[el.dataset.key] || '';
 }
 
-for (const [k, el] of Object.entries(inputs)) {
+for (const el of inputs) {
   el.addEventListener('input', () => {
-    state.data[k] = el.value.trim();
+    state.data[el.dataset.key] = el.value.trim();
     render();
   });
 }
+
+/* ---------------- trip / stay ---------------- */
+
+const kindBtns = [...document.querySelectorAll('.kind [data-kind]')];
+const groups = [...document.querySelectorAll('#fields [data-for]')];
+
+function setKind(kind) {
+  state.lastStyle[state.kind] = state.style;
+  state.kind = kind;
+  for (const b of kindBtns) b.setAttribute('aria-pressed', String(b.dataset.kind === kind));
+  for (const g of groups) g.hidden = g.dataset.for !== kind;
+  const allowed = stylesFor(kind);
+  buildStylePicker(allowed);
+  setStyle(allowed.includes(state.style) ? state.style : state.lastStyle[kind] || allowed[0]);
+}
+for (const b of kindBtns) b.addEventListener('click', () => setKind(b.dataset.kind));
 
 const bcPreview = $('#bcPreview');
 const bcNote = $('#bcNote');
@@ -100,14 +141,18 @@ showBc.addEventListener('change', () => {
 /* ---------------- style picker ---------------- */
 
 const stylesEl = $('#styles');
-for (const [id, s] of Object.entries(STYLES)) {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = 'style-btn';
-  b.dataset.style = id;
-  b.innerHTML = `<i style="background:${s.swatch}"></i><span><b>${s.name}</b><small>${s.desc}</small></span>`;
-  b.addEventListener('click', () => setStyle(id));
-  stylesEl.append(b);
+function buildStylePicker(ids) {
+  stylesEl.replaceChildren();
+  for (const id of ids) {
+    const s = STYLES[id];
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'style-btn';
+    b.dataset.style = id;
+    b.innerHTML = `<i style="background:${s.swatch}"></i><span><b>${s.name}</b><small>${s.desc}</small></span>`;
+    b.addEventListener('click', () => setStyle(id));
+    stylesEl.append(b);
+  }
 }
 
 function setStyle(id) {
@@ -158,14 +203,16 @@ async function handleFile(file) {
     const res = await readTicketFile(file);
     state.data = Object.fromEntries(KEYS.map((k) => [k, res.fields[k] || '']));
     state.barcode = res.barcode;
+    state.sample = false;
     state.showBarcode = !!res.barcode;
     showBc.checked = state.showBarcode;
     fillForm();
     updateBarcodeUi();
-    render();
+    setKind(res.kind || state.kind);
 
-    const found = Object.keys(res.fields).length;
-    if (res.kind === 'image') {
+    const found = Object.keys(res.fields).filter((k) => k !== 'kind').length;
+    const what = res.kind === 'stay' ? 'Looks like a stay. ' : '';
+    if (res.source === 'image') {
       status(
         res.barcode
           ? 'Got the barcode from your screenshot. Type the trip details in below.'
@@ -173,9 +220,9 @@ async function handleFile(file) {
         'warn',
       );
     } else if (found >= 4) {
-      status(`Found ${found} details. Give them a quick check below.`, 'ok');
+      status(`${what}Found ${found} details. Give them a quick check below.`, 'ok');
     } else if (found > 0) {
-      status(`Found ${found} details. Fill in the rest below.`, 'warn');
+      status(`${what}Found ${found} details. Fill in the rest below.`, 'warn');
     } else {
       status('This PDF has no readable text (maybe a scan). Type the details in below.', 'warn');
     }
@@ -214,7 +261,7 @@ const loadImg = (src) =>
 async function storyBlob() {
   const img = await loadImg(await ticketPng());
   const theme = STYLES[state.style].story;
-  const v = viewModel(state.data);
+  const v = viewModel({ ...state.data, kind: state.kind });
   const W = 1080, H = 1920;
   const c = document.createElement('canvas');
   c.width = W;
@@ -235,10 +282,11 @@ async function storyBlob() {
   ]);
   g.fillStyle = theme.ink;
   g.textAlign = 'center';
-  g.font = '170px "Bebas Neue", sans-serif';
-  g.fillText(`${v.fc}  ✦  ${v.tc}`, W / 2, 430);
+  const stay = state.kind === 'stay';
+  g.font = `${stay ? 150 : 170}px "Bebas Neue", sans-serif`;
+  g.fillText(stay ? [v.cc, v.nights ? `${v.nights} NIGHTS` : 'STAY'].join('  ✦  ') : `${v.fc}  ✦  ${v.tc}`, W / 2, 430);
   g.font = '500 42px "Space Grotesk", sans-serif';
-  g.fillText([v.dow, v.dateLong].filter(Boolean).join(' · '), W / 2, 505);
+  g.fillText(stay ? [v.range, v.inYear].filter(Boolean).join(' ') : [v.dow, v.dateLong].filter(Boolean).join(' · '), W / 2, 505);
 
   // fit landscape and portrait tickets into the area under the headline
   const k = Math.min(960 / img.width, 1180 / img.height);
@@ -270,8 +318,9 @@ function download(href, name) {
 }
 
 const fileBase = () => {
-  const v = viewModel(state.data);
-  return `ticketstub-${v.fc}-${v.tc}-${state.style}`.toLowerCase();
+  const v = viewModel({ ...state.data, kind: state.kind });
+  const what = state.kind === 'stay' ? `stay-${v.cc}` : `${v.fc}-${v.tc}`;
+  return `ticketstub-${what}-${state.style}`.toLowerCase().replace(/[^a-z0-9-]/g, '');
 };
 
 async function busy(btn, label, fn) {
@@ -318,4 +367,4 @@ if (navigator.canShare?.({ files: [probe] })) {
 
 fillForm();
 updateBarcodeUi(true);
-setStyle(state.style);
+setKind('travel');

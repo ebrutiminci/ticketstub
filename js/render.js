@@ -1,37 +1,57 @@
 // Turns ticket data into the HTML of one of the ticket styles.
 
 export const STYLES = {
+  keytag: {
+    kinds: ['stay'],
+    name: 'Key Tag',
+    desc: 'Vintage hotel key fob, gold on burgundy',
+    swatch: 'radial-gradient(circle at 50% 22%, #c9a24a 0 5px, transparent 6px), radial-gradient(ellipse at 40% 30%, #a3283a, #4a0c17)',
+    story: { bg: ['#2a0c12', '#6e1323'], ink: '#e8c77a' },
+  },
+  luggage: {
+    kinds: ['stay'],
+    name: 'Luggage Label',
+    desc: 'Old hotel sticker for your suitcase',
+    swatch: 'radial-gradient(ellipse, #f2c14e 0 38%, #f1e3c2 39% 50%, #1d3557 51%)',
+    story: { bg: ['#f1e3c2', '#c9b48a'], ink: '#1d3557' },
+  },
   transfer: {
+    kinds: ['travel'],
     name: 'Transfer',
     desc: 'Old city transit slip, AM blue / PM orange',
     swatch: 'linear-gradient(90deg, #ecdfc0 0 55%, #2f5aa8 55% 78%, #e0702a 78%)',
     story: { bg: ['#f1e6cc', '#cdb98c'], ink: '#1c1a17' },
   },
   holo: {
+    kinds: ['travel', 'stay'],
     name: 'Holo',
     desc: 'Holographic boarding pass',
     swatch: 'conic-gradient(from 210deg, #ff5fd2, #fff27a, #7af0d0, #6fc8ff, #8a7bff, #ff5fd2)',
     story: { bg: ['#140b2e', '#3b1d6e'], ink: '#ffffff' },
   },
   scenic: {
+    kinds: ['travel'],
     name: 'Scenic',
     desc: 'Landscape card, sky follows your departure time',
     swatch: 'linear-gradient(#7cc8ff 0 45%, #a8dba0 45% 70%, #3f8f63 70%)',
     story: { bg: ['#bfe6ff', '#fffdf7'], ink: '#1f2a36' },
   },
   station: {
+    kinds: ['travel', 'stay'],
     name: 'Station',
     desc: 'Pastel ticket, clock shows your departure',
     swatch: 'radial-gradient(circle at 50% 45%, #fff 0 28%, #f2b3c3 30%)',
     story: { bg: ['#f8d3dc', '#e98fa8'], ink: '#5a1e3a' },
   },
   relic: {
+    kinds: ['travel', 'stay'],
     name: 'Relic',
     desc: 'Very old, yellowed and worn',
     swatch: 'radial-gradient(circle at 70% 30%, rgba(120,70,20,.4) 0 3px, transparent 6px), radial-gradient(#ecd795, #c89a50)',
     story: { bg: ['#3b2a1a', '#7a5a35'], ink: '#f1dfb0' },
   },
   riso: {
+    kinds: ['travel'],
     name: 'Riso',
     desc: 'Two-colour risograph print',
     swatch: 'radial-gradient(circle at 70% 35%, #ff48b0 0 30%, transparent 31%), linear-gradient(#f5f0e4 0 60%, #0078bf 60%)',
@@ -82,6 +102,13 @@ function sizeClass(...names) {
 
 export function viewModel(d) {
   const p = dateParts(d.date);
+  const ci = dateParts(d.checkin);
+  const co = dateParts(d.checkout);
+  const nights = ci && co ? Math.round((Date.UTC(co.y, co.mo - 1, co.d) - Date.UTC(ci.y, ci.mo - 1, ci.d)) / 864e5) : 0;
+  const short = (x) => (x ? `${pad(x.d)} ${MONTHS[x.mo - 1]}` : '— —');
+  let range = '';
+  if (ci && co) range = ci.mo === co.mo ? `${pad(ci.d)}–${pad(co.d)} ${MONTHS[co.mo - 1]}` : `${short(ci)} – ${short(co)}`;
+  else if (ci) range = short(ci);
   const dur = duration(d.dep, d.arr);
   return {
     op: d.operator || '',
@@ -106,6 +133,27 @@ export function viewModel(d) {
     ref: d.ref || '—',
     pax: d.passenger || '',
     serial: d.serial || '000000',
+    // stays
+    kind: d.kind || 'travel',
+    property: d.property || '',
+    platform: d.platform || '',
+    city: d.city || '',
+    cc: cityCode(d.city || d.property),
+    inShort: short(ci),
+    outShort: short(co),
+    inDay: ci ? pad(ci.d) : '--',
+    inMon: ci ? MONTHS[ci.mo - 1] : '---',
+    inDow: ci ? ci.dow : '',
+    inYear: ci ? String(ci.y) : '',
+    range: range || '— —',
+    inTime: d.checkinTime || '--:--',
+    outTime: d.checkoutTime || '--:--',
+    nights,
+    nightsText: nights > 0 ? `${nights} night${nights > 1 ? 's' : ''}` : '',
+    room: d.room || '',
+    roomNo: d.roomNo || '',
+    guests: d.guests || '',
+    guestsN: (/\d+/.exec(d.guests || '') || [''])[0],
   };
 }
 
@@ -401,9 +449,155 @@ function relic(v, bc) {
   </div>`;
 }
 
-const TEMPLATES = { transfer, holo, scenic, station, relic, riso };
+/* =========================================================
+   Stay templates
+   ========================================================= */
+
+const KEEPSAKE = 'KEEPSAKE<small>not a booking voucher</small>';
+
+function keytag(v, bc) {
+  const name = v.property || (v.city ? `Hotel ${v.city}` : 'Grand Hotel');
+  const no = v.roomNo || v.serial.slice(-3);
+  return `
+  <div class="ticket t-keytag ${sizeClass(name)}">
+    <div class="kt-tag">
+      <div class="kt-hotel">${esc(name)}</div>
+      <div class="kt-city ellip">${esc(v.city || v.platform)}</div>
+      <div class="kt-no"><small>Nº</small>${esc(no)}</div>
+      <div class="kt-dates">${esc(v.range)} ${esc(v.inYear)}</div>
+      <div class="kt-meta">${esc([v.nightsText, v.guests].filter(Boolean).join(' · '))}</div>
+      <div class="kt-bottom">
+        ${bc ? `<div class="kt-bc">${barcode(bc, '')}</div>` : ''}
+        <div class="kt-fine">If found, please drop in any letterbox.<br>Postage guaranteed.</div>
+      </div>
+    </div>
+    <div class="kt-ring"></div>
+  </div>`;
+}
+
+function luggage(v, bc) {
+  const id = `lb${Math.random().toString(36).slice(2, 8)}`;
+  const name = (v.property || (v.city ? `Hotel ${v.city}` : 'Grand Hotel')).toUpperCase();
+  const city = (v.city || v.platform || '').toUpperCase();
+  const fs = name.length > 22 ? 21 : name.length > 14 ? 26 : 33;
+  const rays = Array.from({ length: 28 }, (_, i) => {
+    const a1 = (i / 28) * Math.PI * 2, a2 = ((i + 0.5) / 28) * Math.PI * 2;
+    return `<polygon points="280,200 ${280 + Math.cos(a1) * 300},${200 + Math.sin(a1) * 300} ${280 + Math.cos(a2) * 300},${200 + Math.sin(a2) * 300}"/>`;
+  }).join('');
+  return `
+  <div class="ticket t-luggage">
+    <svg viewBox="0 0 560 400" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <path id="${id}t" d="M 58 200 A 222 150 0 0 1 502 200"/>
+        <path id="${id}b" d="M 38 200 A 242 170 0 0 0 522 200"/>
+        <clipPath id="${id}c"><ellipse cx="280" cy="200" rx="190" ry="128"/></clipPath>
+      </defs>
+      <ellipse cx="280" cy="200" rx="272" ry="192" fill="#1d3557"/>
+      <ellipse cx="280" cy="200" rx="262" ry="182" fill="none" stroke="#f1e3c2" stroke-width="2"/>
+      <ellipse cx="280" cy="200" rx="198" ry="136" fill="#f1e3c2"/>
+      <g clip-path="url(#${id}c)">
+        <rect width="560" height="400" fill="#e9a23b"/>
+        <g fill="#f2c14e">${rays}</g>
+        <path d="M90 270 C 170 236, 230 250, 300 262 S 420 238, 480 252 L480 340 L90 340Z" fill="#c1121f" opacity=".9"/>
+        <path d="M90 300 C 180 278, 260 290, 330 300 S 430 286, 480 292 L480 340 L90 340Z" fill="#1d3557" opacity=".85"/>
+      </g>
+      <ellipse cx="280" cy="200" rx="190" ry="128" fill="none" stroke="#1d3557" stroke-width="3"/>
+      <text font-family="DM Serif Display, serif" font-size="${fs}" fill="#f1e3c2" letter-spacing="3"><textPath href="#${id}t" startOffset="50%" text-anchor="middle">${esc(name)}</textPath></text>
+      <text font-family="Space Grotesk, sans-serif" font-weight="700" font-size="18" fill="#f1e3c2" letter-spacing="7"><textPath href="#${id}b" startOffset="50%" text-anchor="middle">${esc(city)}</textPath></text>
+      <text x="34" y="207" font-size="20" fill="#f2c14e" text-anchor="middle">★</text>
+      <text x="526" y="207" font-size="20" fill="#f2c14e" text-anchor="middle">★</text>
+      <text x="280" y="150" text-anchor="middle" font-family="DM Serif Display, serif" font-size="40" fill="#1d3557">${esc(v.nightsText || 'Welcome')}</text>
+      <polygon points="118,176 442,176 428,200 442,224 118,224 132,200" fill="#c1121f"/>
+      <polygon points="118,176 132,200 118,224 104,224 116,200 104,176" fill="#8a0c16"/>
+      <polygon points="442,176 428,200 442,224 456,224 444,200 456,176" fill="#8a0c16"/>
+      <text x="280" y="209" text-anchor="middle" font-family="Bebas Neue, sans-serif" font-size="28" letter-spacing="3" fill="#f1e3c2">${esc(v.range)} ${esc(v.inYear)}</text>
+      <text x="280" y="250" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-weight="700" font-size="13" letter-spacing="2.5" fill="#1d3557">${esc((v.room || 'Room with a view').toUpperCase())}</text>
+    </svg>
+    <div class="lb-wear"></div>
+    ${bc ? `<div class="lb-tag"><span>CLAIM CHECK</span>${barcode(bc, '')}<b>${esc(v.ref)}</b></div>` : ''}
+  </div>`;
+}
+
+function stationStay(v, bc, raw) {
+  const title = v.property || v.city || 'Your stay';
+  return `
+  <div class="ticket t-station ${sizeClass(title)}">
+    <div class="st-kicker">YOUR STAY AT</div>
+    <div class="st-title ellip">${esc(title)}</div>
+    <div class="st-from ellip">${esc([v.property ? v.city : '', v.nightsText].filter(Boolean).join(' · ') || 'welcome')}</div>
+    <div class="st-art">${stationSvg(raw.checkinTime)}</div>
+    <div class="st-info">
+      <div><small>CHECK-IN</small><b>${esc(v.inShort)}</b></div>
+      <div><small>FROM</small><b>${esc(v.inTime)}</b></div>
+      <div><small>CHECK-OUT</small><b>${esc(v.outShort)}</b></div>
+      <div><small>GUESTS</small><b>${esc(v.guestsN || '—')}</b></div>
+    </div>
+    <div class="st-bottom">
+      ${barcode(bc, KEEPSAKE)}
+      <div class="st-fine">Booking ref<b>${esc(v.ref)}</b>${v.pax ? `Guest<b>${esc(v.pax)}</b>` : ''}${v.room ? `Room<b>${esc(v.room)}</b>` : `Nº<b>${esc(v.serial)}</b>`}</div>
+    </div>
+  </div>`;
+}
+
+function holoStay(v, bc) {
+  const nightsCode = v.nights ? `${v.nights}N` : 'STAY';
+  return `
+  <div class="ticket t-holo">
+    <div class="ho-top"><span class="ho-tag">${esc(v.cc)}·${esc(nightsCode)}</span><span class="ho-op ellip">${esc(v.platform)}</span></div>
+    <div class="ho-kicker">ROOM PASS*</div>
+    <div class="ho-codes"><span>${esc(v.cc)}</span><span>${esc(nightsCode)}</span></div>
+    <div class="ho-cities ellip">${esc(v.property || v.city)}</div>
+    <div class="ho-grid">
+      <div><small>IN</small><b>${esc(v.inShort)}</b></div>
+      <div><small>OUT</small><b>${esc(v.outShort)}</b></div>
+      <div><small>FROM</small><b>${esc(v.inTime)}</b></div>
+      <div><small>${v.roomNo ? 'ROOM' : 'GUESTS'}</small><b>${esc(v.roomNo || v.guestsN || '—')}</b></div>
+    </div>
+    <div class="ho-perf"></div>
+    <div class="ho-bottom">
+      ${barcode(bc, KEEPSAKE)}
+      <div class="ho-ref">REF<b>${esc(v.ref)}</b>${v.pax ? `GUEST<b>${esc(v.pax)}</b>` : ''}Nº<b>${esc(v.serial)}</b></div>
+    </div>
+  </div>`;
+}
+
+function relicStay(v, bc) {
+  const W = 720, H = 360;
+  const clip = raggedEdge(W, H, v.serial);
+  const hole = 'radial-gradient(circle at 34px 300px, #0000 7px, #000 7.5px)';
+  const top = v.property || 'The Grand Hotel';
+  return `
+  <div class="ticket t-relic ${sizeClass(top, v.city)}" style="clip-path:${clip};-webkit-mask:${hole};mask:${hole}">
+    <div class="re-frame"></div>
+    <div class="re-serial">Nº ${esc(v.serial)}</div>
+    <div class="re-main">
+      <div class="re-kicker">Hotel voucher · One room</div>
+      <div class="re-issued ellip">${v.platform ? `Booked via ${esc(v.platform)}` : 'Issued at the front desk'}</div>
+      <div class="re-city ellip">${esc(top)}</div>
+      <div class="re-to">in</div>
+      <div class="re-city ellip">${esc(v.city || '—')}</div>
+      <div class="re-details">Arrives ${esc(v.inShort)} · Departs ${esc(v.outShort)}${v.nights ? ` · ${v.nights} nights` : ''}</div>
+      <div class="re-fine">Guests are kindly requested to return their keys at the desk.</div>
+    </div>
+    <div class="re-side">
+      <div class="re-stamp"><b>${esc(v.inShort)}</b><span>${esc(v.inYear)} · ${esc(v.cc)}</span></div>
+      <div class="re-label${bc ? '' : ' none'}">${barcode(bc, 'Keepsake<small>not a booking voucher</small>')}</div>
+    </div>
+    <div class="re-fade"></div>
+    <div class="re-age"></div>
+  </div>`;
+}
+
+const TEMPLATES = {
+  travel: { transfer, holo, scenic, station, relic, riso },
+  stay: { keytag, luggage, station: stationStay, holo: holoStay, relic: relicStay },
+};
+
+export const stylesFor = (kind) => Object.keys(STYLES).filter((k) => STYLES[k].kinds.includes(kind));
 
 export function renderTicket(style, data, bc) {
-  const t = TEMPLATES[style] || transfer;
+  const kind = data.kind === 'stay' ? 'stay' : 'travel';
+  const set = TEMPLATES[kind];
+  const t = set[style] || set[stylesFor(kind)[0]];
   return t(viewModel(data), bc, data).trim();
 }

@@ -31,7 +31,7 @@
 <body>
   <header class="top">
     <div class="brand"><span class="logo" aria-hidden="true"></span>ticketstub</div>
-    <p class="tag">Turn boring PDF tickets into keepsakes. <span>Nothing leaves your browser.</span></p>
+    <p class="tag">Turn boring PDF tickets and bookings into keepsakes. <span>Nothing leaves your browser.</span></p>
   </header>
 
   <main class="layout">
@@ -41,23 +41,45 @@
         <label id="drop" class="drop">
           <input type="file" id="file" accept="application/pdf,image/*" hidden>
           <strong>Drop a PDF or screenshot here</strong>
-          <small>FlixBus, trains, flights… or click to choose</small>
+          <small>Bus, train or flight tickets, hotel bookings… or click to choose</small>
         </label>
         <p id="status" class="status" role="status">Showing a sample ticket.</p>
       </div>
 
       <div class="step">
-        <h2><span>2</span>Check the details</h2>
+        <div class="step-head">
+          <h2><span>2</span>Check the details</h2>
+          <div class="kind" role="group" aria-label="Ticket type">
+            <button type="button" data-kind="travel" aria-pressed="true">Trip</button>
+            <button type="button" data-kind="stay" aria-pressed="false">Stay</button>
+          </div>
+        </div>
         <form id="fields" class="fields" autocomplete="off">
-          <label class="wide">Carrier<input data-key="operator" placeholder="FlixBus"></label>
-          <label>From<input data-key="from" placeholder="Ljubljana"></label>
-          <label>To<input data-key="to" placeholder="Venezia"></label>
-          <label>Date<input data-key="date" type="date"></label>
-          <label>Seat<input data-key="seat" placeholder="14C"></label>
-          <label>Departs<input data-key="dep" type="time"></label>
-          <label>Arrives<input data-key="arr" type="time"></label>
-          <label>Booking ref<input data-key="ref" placeholder="3141592653"></label>
-          <label>Passenger<input data-key="passenger" placeholder="optional"></label>
+          <div class="group" data-for="travel">
+            <label class="wide">Carrier<input data-key="operator" placeholder="FlixBus"></label>
+            <label>From<input data-key="from" placeholder="Ljubljana"></label>
+            <label>To<input data-key="to" placeholder="Venezia"></label>
+            <label>Date<input data-key="date" type="date"></label>
+            <label>Seat<input data-key="seat" placeholder="14C"></label>
+            <label>Departs<input data-key="dep" type="time"></label>
+            <label>Arrives<input data-key="arr" type="time"></label>
+            <label>Booking ref<input data-key="ref" placeholder="3141592653"></label>
+            <label>Passenger<input data-key="passenger" placeholder="optional"></label>
+          </div>
+          <div class="group" data-for="stay" hidden>
+            <label class="wide">Hotel / place<input data-key="property" placeholder="Hotel Lipa"></label>
+            <label>City<input data-key="city" placeholder="Ljubljana"></label>
+            <label>Booked via<input data-key="platform" placeholder="Booking.com"></label>
+            <label>Check-in<input data-key="checkin" type="date"></label>
+            <label>From<input data-key="checkinTime" type="time"></label>
+            <label>Check-out<input data-key="checkout" type="date"></label>
+            <label>Until<input data-key="checkoutTime" type="time"></label>
+            <label class="wide">Room<input data-key="room" placeholder="Superior Double Room"></label>
+            <label>Room number<input data-key="roomNo" placeholder="optional"></label>
+            <label>Guests<input data-key="guests" placeholder="2 guests"></label>
+            <label>Booking ref<input data-key="ref" placeholder="4012.338.771"></label>
+            <label>Guest name<input data-key="passenger" placeholder="optional"></label>
+          </div>
         </form>
         <div class="bcbox">
           <img id="bcPreview" alt="" hidden>
