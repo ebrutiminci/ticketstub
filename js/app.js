@@ -17,12 +17,12 @@ function isoInDays(n) {
 }
 
 const SAMPLE = {
-  operator: 'FlixBus',
-  from: 'Ljubljana',
-  to: 'Venezia',
+  operator: 'Amtrak',
+  from: 'New York',
+  to: 'Boston',
   date: isoInDays(12),
-  dep: '08:15',
-  arr: '12:40',
+  dep: '08:05',
+  arr: '11:52',
   seat: '14C',
   ref: '3141592653',
   passenger: 'Ada Traveller',
@@ -30,14 +30,14 @@ const SAMPLE = {
 
 const SAMPLE_STAY = {
   platform: 'Booking.com',
-  property: 'Hotel Lipa',
-  city: 'Ljubljana',
-  checkin: isoInDays(11),
-  checkinTime: '14:00',
-  checkout: isoInDays(14),
+  property: 'Hotel Juniper',
+  city: 'Boston',
+  checkin: isoInDays(12),
+  checkinTime: '15:00',
+  checkout: isoInDays(15),
   checkoutTime: '11:00',
-  room: 'Superior Double Room',
-  roomNo: '214',
+  room: 'Queen Room with City View',
+  roomNo: '1204',
   guests: '2 guests',
 };
 

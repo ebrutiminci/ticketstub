@@ -460,6 +460,11 @@ function luggage(v, bc) {
   const name = (v.property || (v.city ? `Hotel ${v.city}` : 'Grand Hotel')).toUpperCase();
   const city = (v.city || v.platform || '').toUpperCase();
   const fs = name.length > 22 ? 21 : name.length > 14 ? 26 : 33;
+  // room name sits on its own little band; squeeze long names to fit inside the oval
+  const room = (v.room || 'Room with a view').toUpperCase();
+  const natural = room.length * 9 + 28;
+  const roomW = Math.min(310, natural);
+  const roomFit = natural > 310 ? ` textLength="${roomW - 26}" lengthAdjust="spacingAndGlyphs"` : '';
   const rays = Array.from({ length: 28 }, (_, i) => {
     const a1 = (i / 28) * Math.PI * 2, a2 = ((i + 0.5) / 28) * Math.PI * 2;
     return `<polygon points="280,200 ${280 + Math.cos(a1) * 300},${200 + Math.sin(a1) * 300} ${280 + Math.cos(a2) * 300},${200 + Math.sin(a2) * 300}"/>`;
@@ -478,8 +483,8 @@ function luggage(v, bc) {
       <g clip-path="url(#${id}c)">
         <rect width="560" height="400" fill="#e9a23b"/>
         <g fill="#f2c14e">${rays}</g>
-        <path d="M90 270 C 170 236, 230 250, 300 262 S 420 238, 480 252 L480 340 L90 340Z" fill="#c1121f" opacity=".9"/>
-        <path d="M90 300 C 180 278, 260 290, 330 300 S 430 286, 480 292 L480 340 L90 340Z" fill="#1d3557" opacity=".85"/>
+        <path d="M90 298 C 170 276, 230 286, 300 294 S 420 278, 480 288 L480 340 L90 340Z" fill="#c1121f" opacity=".9"/>
+        <path d="M90 316 C 180 302, 260 310, 330 316 S 430 306, 480 310 L480 340 L90 340Z" fill="#1d3557" opacity=".85"/>
       </g>
       <ellipse cx="280" cy="200" rx="190" ry="128" fill="none" stroke="#1d3557" stroke-width="3"/>
       <text font-family="DM Serif Display, serif" font-size="${fs}" fill="#f1e3c2" letter-spacing="3"><textPath href="#${id}t" startOffset="50%" text-anchor="middle">${esc(name)}</textPath></text>
@@ -491,7 +496,8 @@ function luggage(v, bc) {
       <polygon points="118,176 132,200 118,224 104,224 116,200 104,176" fill="#8a0c16"/>
       <polygon points="442,176 428,200 442,224 456,224 444,200 456,176" fill="#8a0c16"/>
       <text x="280" y="209" text-anchor="middle" font-family="Bebas Neue, sans-serif" font-size="28" letter-spacing="3" fill="#f1e3c2">${esc(v.range)} ${esc(v.inYear)}</text>
-      <text x="280" y="250" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-weight="700" font-size="13" letter-spacing="2.5" fill="#1d3557">${esc((v.room || 'Room with a view').toUpperCase())}</text>
+      <rect x="${280 - roomW / 2}" y="238" width="${roomW}" height="26" rx="13" fill="#f1e3c2" stroke="#1d3557" stroke-width="1.5"/>
+      <text x="280" y="255.5" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-weight="700" font-size="11.5" letter-spacing="1.6" fill="#1d3557"${roomFit}>${esc(room)}</text>
     </svg>
     <div class="lb-wear"></div>
     ${bc ? `<div class="lb-tag"><span>CLAIM CHECK</span>${barcode(bc, '')}<b>${esc(v.ref)}</b></div>` : ''}
