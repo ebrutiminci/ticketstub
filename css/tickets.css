@@ -419,3 +419,247 @@
 .t-pixel .bc.wide { height: 86px; }
 .t-pixel .souvenir { width: 140px; height: 120px; color: #ffd23f; font-size: 14px; border-radius: 0; border-style: solid; }
 .t-pixel .souvenir small { font-size: 7px; line-height: 1.6; }
+
+/* =========================================================
+   5. TRANSFER — vintage city transit transfer (portrait)
+   AM trips print in blue, PM trips in orange.
+   ========================================================= */
+.t-transfer {
+  --acc: #2f5aa8;
+  width: 380px;
+  height: 780px;
+  padding: 26px 26px 0 40px;
+  color: #1c1a17;
+  font-family: 'Bebas Neue', sans-serif;
+  text-transform: uppercase;
+  background:
+    radial-gradient(circle at 78% 62%, rgba(150, 105, 40, .14) 0 38px, transparent 40px),
+    radial-gradient(ellipse at 50% 45%, transparent 50%, rgba(120, 85, 35, .22) 100%),
+    radial-gradient(rgba(100, 70, 30, .08) 1px, transparent 1.3px) 0 0 / 4px 4px,
+    #ecdfc0;
+  display: flex;
+  flex-direction: column;
+}
+.t-transfer .tr-serial {
+  position: absolute;
+  left: 10px;
+  top: 120px;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-family: 'IBM Plex Mono', monospace;
+  font-weight: 700;
+  font-size: 19px;
+  letter-spacing: .18em;
+  color: #c0392b;
+}
+.t-transfer .tr-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  letter-spacing: .08em;
+  opacity: .8;
+}
+.t-transfer .tr-head {
+  margin-top: 8px;
+  border: 2px solid #1c1a17;
+  padding: 6px 10px 7px;
+  text-align: center;
+}
+.t-transfer .tr-head small { display: block; font-size: 13px; letter-spacing: .16em; }
+.t-transfer .tr-route { font-size: 34px; line-height: 1; margin: 2px 0; }
+.t-transfer.s2 .tr-route { font-size: 28px; }
+.t-transfer.s3 .tr-route { font-size: 23px; }
+.t-transfer.s4 .tr-route { font-size: 19px; }
+.t-transfer .tr-date { display: flex; align-items: flex-end; gap: 8px; margin-top: 10px; }
+.t-transfer .tr-mon { font-size: 34px; line-height: 1; padding-bottom: 6px; }
+.t-transfer .tr-day { font-size: 78px; line-height: .8; color: var(--acc); }
+.t-transfer .tr-yr { margin-left: auto; text-align: right; font-size: 17px; line-height: 1.05; letter-spacing: .1em; padding-bottom: 4px; }
+.t-transfer .tr-mid {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1.5px solid rgba(28, 26, 23, .55);
+}
+.t-transfer .tr-fine {
+  flex: 1;
+  min-width: 0;
+  font-family: 'IBM Plex Mono', monospace;
+  text-transform: none;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.t-transfer .tr-fine b { font-weight: 700; }
+.t-transfer .tr-fine p { margin: 6px 0 0; font-size: 9px; line-height: 1.35; opacity: .7; }
+.t-transfer .bc { width: 112px; height: 112px; padding: 5px; border: 1px solid rgba(28, 26, 23, .35); }
+.t-transfer .bc.wide { width: 150px; height: 70px; }
+.t-transfer .souvenir { width: 106px; height: 96px; color: #c0392b; font-size: 20px; }
+.t-transfer .souvenir small { font-size: 9px; letter-spacing: .1em; }
+.t-transfer .tr-big {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding-bottom: 92px;
+}
+.t-transfer .tr-big span {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 250px;
+  line-height: .78;
+  color: var(--acc);
+  opacity: .88;
+  mix-blend-mode: multiply;
+}
+.t-transfer .tr-hours {
+  position: absolute;
+  left: 34px;
+  bottom: 54px;
+  display: flex;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+}
+.t-transfer .tr-hours span { width: 26px; height: 24px; display: grid; place-items: center; border: 1px solid rgba(28, 26, 23, .3); margin-left: -1px; }
+.t-transfer .tr-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 44px;
+  background: #1c1a17;
+  color: #ecdfc0;
+  display: grid;
+  place-items: center;
+  font-size: 28px;
+  letter-spacing: .14em;
+}
+
+/* =========================================================
+   6. BOX OFFICE — 60s/70s concert ticket with an upside-down stub
+   ========================================================= */
+.t-box {
+  width: 800px;
+  height: 300px;
+  display: flex;
+  color: #26161a;
+  background:
+    radial-gradient(ellipse at 40% 30%, rgba(255, 255, 255, .18), transparent 60%),
+    radial-gradient(ellipse at 50% 50%, transparent 60%, rgba(110, 40, 40, .18) 100%),
+    radial-gradient(rgba(90, 30, 30, .08) 1px, transparent 1.3px) 0 0 / 4px 4px,
+    #eb9f98;
+  border-radius: 3px;
+}
+.t-box .bo-main {
+  width: 580px;
+  height: 100%;
+  padding: 18px 16px 18px 22px;
+  display: grid;
+  grid-template-columns: 104px 1fr 24px;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 16px;
+}
+.t-box .bo-daycol {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  border-right: 2px solid rgba(38, 22, 26, .65);
+  padding-right: 14px;
+  font-family: 'Bebas Neue', sans-serif;
+}
+.t-box .bo-row { font-size: 15px; letter-spacing: .14em; line-height: 1; text-align: center; }
+.t-box .bo-row b { display: block; font-weight: 400; font-size: 54px; line-height: .95; }
+.t-box .bo-day { font-size: 104px; line-height: .8; }
+.t-box .bo-mon { font-size: 22px; letter-spacing: .2em; }
+.t-box .bo-center { min-width: 0; display: flex; flex-direction: column; font-family: 'Special Elite', monospace; font-size: 14px; line-height: 1.35; text-transform: uppercase; }
+.t-box .bo-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.t-box .bo-head small { letter-spacing: .14em; font-size: 12px; padding-top: 4px; }
+.t-box .bo-seat { font-family: 'Bebas Neue', sans-serif; font-size: 15px; letter-spacing: .14em; text-align: right; line-height: 1; }
+.t-box .bo-seat b { display: block; font-weight: 400; font-size: 54px; line-height: .95; }
+.t-box .bo-route { font-family: 'DM Serif Display', serif; text-transform: none; font-size: 38px; line-height: 1.02; margin: 2px 0 auto; }
+.t-box .bo-route i { font-style: italic; font-size: 22px; margin: 0 8px; opacity: .75; }
+.t-box.s3 .bo-route { font-size: 30px; }
+.t-box.s4 .bo-route { font-size: 24px; }
+.t-box .bo-lines div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-box .bo-side {
+  writing-mode: vertical-rl;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 13px;
+  letter-spacing: .24em;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  opacity: .8;
+}
+.t-box .bo-stub { flex: 1; border-left: 3px dotted rgba(38, 22, 26, .55); padding: 18px; }
+.t-box .bo-stub-in {
+  height: 100%;
+  transform: rotate(180deg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  font-family: 'Bebas Neue', sans-serif;
+  text-align: center;
+}
+.t-box .bo-stub-top { display: flex; width: 100%; justify-content: space-between; font-size: 14px; letter-spacing: .12em; line-height: 1; }
+.t-box .bo-stub-top b { display: block; font-weight: 400; font-size: 34px; }
+.t-box .bo-stub-date { font-size: 18px; letter-spacing: .12em; }
+.t-box .bc { width: 124px; height: 124px; padding: 6px; background: #fff; }
+.t-box .bc.wide { width: 170px; height: 80px; }
+.t-box .souvenir { width: 128px; height: 104px; color: #6e1b2a; font-size: 24px; letter-spacing: .08em; }
+.t-box .souvenir small { font-family: 'Special Elite', monospace; font-size: 10px; }
+
+/* =========================================================
+   7. HOLO — holographic boarding pass (portrait)
+   ========================================================= */
+.t-holo {
+  --cut: 496px;
+  width: 380px;
+  height: 680px;
+  color: #140b2e;
+  font-family: 'Space Grotesk', sans-serif;
+  border-radius: 26px;
+  background:
+    radial-gradient(rgba(255, 255, 255, .35) 1px, transparent 1.3px) 0 0 / 3px 3px,
+    linear-gradient(118deg, transparent 28%, rgba(255, 255, 255, .55) 42%, transparent 56%),
+    conic-gradient(from 210deg at 35% 38%, #ff5fd2, #ffa36b, #fff27a, #7af0d0, #6fc8ff, #8a7bff, #ff5fd2);
+  -webkit-mask:
+    radial-gradient(circle at 0 var(--cut), #0000 16px, #000 16.5px) left / 51% 100% no-repeat,
+    radial-gradient(circle at 100% var(--cut), #0000 16px, #000 16.5px) right / 51% 100% no-repeat;
+          mask:
+    radial-gradient(circle at 0 var(--cut), #0000 16px, #000 16.5px) left / 51% 100% no-repeat,
+    radial-gradient(circle at 100% var(--cut), #0000 16px, #000 16.5px) right / 51% 100% no-repeat;
+  padding: 26px 28px;
+}
+.t-holo .ho-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.t-holo .ho-tag { background: #140b2e; color: #fff; font-weight: 700; font-size: 13px; letter-spacing: .08em; padding: 5px 10px; border-radius: 6px; }
+.t-holo .ho-op { font-weight: 700; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; max-width: 200px; }
+.t-holo .ho-kicker { margin-top: 34px; font-size: 12px; font-weight: 700; letter-spacing: .24em; }
+.t-holo .ho-codes { font-weight: 700; font-size: 128px; line-height: .84; letter-spacing: -.05em; margin-top: 4px; }
+.t-holo .ho-codes span { display: block; }
+.t-holo .ho-cities { margin-top: 10px; font-size: 15px; font-weight: 500; }
+.t-holo .ho-grid { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 8px; margin-top: 22px; }
+.t-holo .ho-grid small { display: block; font-size: 10px; font-weight: 700; letter-spacing: .16em; opacity: .7; }
+.t-holo .ho-grid b { display: block; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-holo .ho-perf { position: absolute; left: 22px; right: 22px; top: var(--cut); border-top: 2.5px dashed rgba(20, 11, 46, .45); }
+.t-holo .ho-bottom {
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  top: calc(var(--cut) + 22px);
+  bottom: 24px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.t-holo .bc { width: 136px; height: 136px; padding: 7px; border-radius: 10px; }
+.t-holo .bc.wide { width: 210px; height: 90px; }
+.t-holo .ho-ref { min-width: 0; font-size: 12px; line-height: 1.5; }
+.t-holo .ho-ref b { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-holo .souvenir { width: 130px; height: 110px; color: #140b2e; font-weight: 700; font-size: 18px; letter-spacing: .1em; }
+.t-holo .souvenir small { font-size: 9px; font-weight: 500; }

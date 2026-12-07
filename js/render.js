@@ -19,6 +19,24 @@ export const STYLES = {
     swatch: 'radial-gradient(circle at 0 0, transparent 8px, #b3122e 8.5px)',
     story: { bg: ['#3a0612', '#b3122e'], ink: '#f8ecd4' },
   },
+  transfer: {
+    name: 'Transfer',
+    desc: 'Old city transit slip, AM blue / PM orange',
+    swatch: 'linear-gradient(90deg, #ecdfc0 0 55%, #2f5aa8 55% 78%, #e0702a 78%)',
+    story: { bg: ['#f1e6cc', '#cdb98c'], ink: '#1c1a17' },
+  },
+  box: {
+    name: 'Box Office',
+    desc: '60s concert ticket, upside-down stub',
+    swatch: 'linear-gradient(90deg, #eb9f98 0 70%, #d9867f 70%)',
+    story: { bg: ['#f4c1b8', '#c9605a'], ink: '#26161a' },
+  },
+  holo: {
+    name: 'Holo',
+    desc: 'Holographic boarding pass',
+    swatch: 'conic-gradient(from 210deg, #ff5fd2, #fff27a, #7af0d0, #6fc8ff, #8a7bff, #ff5fd2)',
+    story: { bg: ['#140b2e', '#3b1d6e'], ink: '#ffffff' },
+  },
   pixel: {
     name: '8-bit',
     desc: 'Arcade stage card',
@@ -83,6 +101,9 @@ export function viewModel(d) {
     dateMD: p ? `${pad(p.mo)}.${pad(p.d)}` : '--.--',
     dateDash: p ? `${pad(p.d)}-${pad(p.mo)}-${p.y}` : '--------',
     dow: p ? p.dow : '',
+    day: p ? pad(p.d) : '--',
+    mon: p ? MONTHS[p.mo - 1] : '---',
+    year: p ? String(p.y) : '',
     dep: d.dep || '--:--',
     arr: d.arr || '--:--',
     durText: dur ? `${dur.h}H ${pad(dur.m)}M` : '',
@@ -239,9 +260,112 @@ function pixel(v, bc) {
   </div>`;
 }
 
-const TEMPLATES = { jetage, kippu, admit, pixel };
+function seatParts(seat) {
+  const m = /^(\d{1,3})\s*([A-Z])$/i.exec(seat || '');
+  if (m) return { row: m[2].toUpperCase(), num: m[1] };
+  if (/^\d{1,3}$/.test(seat || '')) return { row: '—', num: seat };
+  return { row: 'GA', num: seat && seat !== 'FREE' ? seat : 'ANY' };
+}
+
+function transfer(v, bc, raw) {
+  const h = raw.dep ? parseInt(raw.dep, 10) : NaN;
+  const pm = h >= 12;
+  const acc = Number.isNaN(h) ? '#2f5aa8' : pm ? '#e0702a' : '#2f5aa8';
+  const band = Number.isNaN(h) ? 'ANY TIME' : pm ? 'PM ONLY' : 'AM ONLY';
+  const W = 380, H = 780;
+  // torn top edge (zigzag) — ticket was torn off a pad
+  const zz = [];
+  for (let x = 0; x <= W; x += 10) zz.push(`${x}px ${x % 20 ? 0 : 7}px`);
+  const clip = `polygon(${zz.join(',')}, ${W}px ${H}px, 0 ${H}px)`;
+  // punched hole over the departure hour
+  let mask = '';
+  if (!Number.isNaN(h)) {
+    const hr = ((h + 11) % 12) + 1;
+    const cx = 34 + (hr - 1) * 26 + 13 - (hr - 1); // cells overlap by 1px
+    const cy = H - 54 - 12;
+    mask = `radial-gradient(circle at ${cx}px ${cy}px, #0000 8px, #000 8.5px)`;
+  }
+  const hours = Array.from({ length: 12 }, (_, i) => `<span>${i + 1}</span>`).join('');
+  return `
+  <div class="ticket t-transfer ${sizeClass(v.from + ' to ' + v.to)}" style="--acc:${acc};clip-path:${clip}${mask ? `;-webkit-mask:${mask};mask:${mask}` : ''}">
+    <div class="tr-serial">${esc(v.serial)}</div>
+    <div class="tr-top"><span>${esc(v.fc)}-${esc(v.tc)} ${esc(v.serial.slice(0, 3))}</span><span class="ellip">${esc(v.op || 'Transfer')}</span></div>
+    <div class="tr-head">
+      <small>One-way ride · transfer</small>
+      <div class="tr-route ellip">${esc(v.from)} – ${esc(v.to)}</div>
+      <small class="ellip">Good until ${esc(v.arr)} on date shown</small>
+    </div>
+    <div class="tr-date"><span class="tr-mon">${esc(v.mon)}.</span><span class="tr-day">${esc(v.day)}</span><span class="tr-yr">${esc(v.year)}<br>${esc(v.dow)}</span></div>
+    <div class="tr-mid">
+      <div class="tr-fine">
+        DEP <b>${esc(v.dep)}</b> · ARR <b>${esc(v.arr)}</b><br>
+        SEAT <b>${esc(v.seat)}</b><br>
+        REF <b>${esc(v.ref)}</b>
+        <p>Issued subject to the tariff. Hold until end of trip and show on request.</p>
+      </div>
+      ${barcode(bc, 'Souvenir<small>not valid for travel</small>')}
+    </div>
+    <div class="tr-big"><span>${esc(v.day)}</span></div>
+    <div class="tr-hours">${hours}</div>
+    <div class="tr-band">${band}</div>
+  </div>`;
+}
+
+function box(v, bc) {
+  const s = seatParts(v.seat);
+  return `
+  <div class="ticket t-box ${sizeClass(v.from, v.to)}">
+    <div class="bo-main">
+      <div class="bo-daycol">
+        <div class="bo-row">Row<b>${esc(s.row)}</b></div>
+        <div class="bo-day">${esc(v.day)}</div>
+        <div class="bo-mon">${esc(v.mon)}</div>
+      </div>
+      <div class="bo-center">
+        <div class="bo-head"><small class="ellip">${esc(v.op || 'Box office')} presents</small><div class="bo-seat">Seat<b>${esc(s.num)}</b></div></div>
+        <div class="bo-route">${esc(v.from)}<i>to</i>${esc(v.to)}</div>
+        <div class="bo-lines">
+          <div>${esc(v.dow)} ${esc(v.dateLong)}</div>
+          <div>Departs ${esc(v.dep)} · Arrives ${esc(v.arr)}</div>
+          <div>Ref ${esc(v.ref)}</div>
+        </div>
+      </div>
+      <div class="bo-side">No refunds · Nº ${esc(v.serial)}</div>
+    </div>
+    <div class="bo-stub">
+      <div class="bo-stub-in">
+        <div class="bo-stub-top"><div>Row<b>${esc(s.row)}</b></div><div>Seat<b>${esc(s.num)}</b></div></div>
+        ${barcode(bc, 'Souvenir<small>not valid for travel</small>')}
+        <div class="bo-stub-date">${esc(v.dateShort)} · ${esc(v.fc)}→${esc(v.tc)}</div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function holo(v, bc) {
+  return `
+  <div class="ticket t-holo">
+    <div class="ho-top"><span class="ho-tag">${esc(v.fc)}·${esc(v.tc)}</span><span class="ho-op ellip">${esc(v.op)}</span></div>
+    <div class="ho-kicker">BOARDING PASS*</div>
+    <div class="ho-codes"><span>${esc(v.fc)}</span><span>${esc(v.tc)}</span></div>
+    <div class="ho-cities ellip">${esc(v.from)} → ${esc(v.to)}</div>
+    <div class="ho-grid">
+      <div><small>DATE</small><b>${esc(v.dateShort)}</b></div>
+      <div><small>DEP</small><b>${esc(v.dep)}</b></div>
+      <div><small>ARR</small><b>${esc(v.arr)}</b></div>
+      <div><small>SEAT</small><b>${esc(v.seat)}</b></div>
+    </div>
+    <div class="ho-perf"></div>
+    <div class="ho-bottom">
+      ${barcode(bc, 'SOUVENIR<small>not valid for travel</small>')}
+      <div class="ho-ref">REF<b>${esc(v.ref)}</b>${v.pax ? `PASSENGER<b>${esc(v.pax)}</b>` : ''}Nº<b>${esc(v.serial)}</b></div>
+    </div>
+  </div>`;
+}
+
+const TEMPLATES = { jetage, kippu, admit, transfer, box, holo, pixel };
 
 export function renderTicket(style, data, bc) {
   const t = TEMPLATES[style] || jetage;
-  return t(viewModel(data), bc).trim();
+  return t(viewModel(data), bc, data).trim();
 }

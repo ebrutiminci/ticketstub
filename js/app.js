@@ -240,10 +240,12 @@ async function storyBlob() {
   g.font = '500 42px "Space Grotesk", sans-serif';
   g.fillText([v.dow, v.dateLong].filter(Boolean).join(' · '), W / 2, 505);
 
-  const tw = 960;
-  const th = (img.height * tw) / img.width;
+  // fit landscape and portrait tickets into the area under the headline
+  const k = Math.min(960 / img.width, 1180 / img.height);
+  const tw = img.width * k;
+  const th = img.height * k;
   g.save();
-  g.translate(W / 2, 1000);
+  g.translate(W / 2, th > 700 ? 1170 : 1000);
   g.rotate((-4 * Math.PI) / 180);
   g.shadowColor = 'rgba(0,0,0,.35)';
   g.shadowBlur = 60;

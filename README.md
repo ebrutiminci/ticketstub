@@ -1,6 +1,6 @@
 # ticketstub
 
-Turn boring PDF bus, train and flight tickets into keepsake tickets: a 70s airline ticket, a Japanese rail card, a cinema stub or an 8-bit arcade card.
+Turn boring PDF bus, train and flight tickets into keepsake tickets. Seven styles: Jet Age (70s airline), Kippu (Japanese rail card), Admit One (cinema stub), Transfer (old city transit slip), Box Office (60s concert ticket), Holo (holographic boarding pass) and 8-bit.
 
 - **Drop a PDF or screenshot.** Carrier, route, date, times, seat, booking ref and passenger are guessed from the PDF text (English, German, Turkish, Italian, French, Spanish, Slovenian labels). Everything stays editable.
 - **The barcode is kept.** The QR / Aztec / PDF417 code is cut out of the original page pixel for pixel, so the new ticket should still scan. No barcode → souvenir version.
@@ -25,7 +25,7 @@ To publish: Settings → Pages → Deploy from branch → `main` / root.
 | --- | --- |
 | `js/parse.js` | Reads the PDF with pdf.js, rebuilds text lines, guesses the fields |
 | `js/barcode.js` | Finds the barcode (BarcodeDetector, falls back to jsQR) and crops it |
-| `js/render.js` | The four ticket templates |
+| `js/render.js` | The ticket templates |
 | `js/app.js` | UI, live preview, PNG and story export (html-to-image) |
 | `css/tickets.css` | Ticket styles, fixed size so exports are consistent |
 
