@@ -244,10 +244,25 @@ async function handleFile(file) {
 
 const fontCss = {};
 
-async function ticketPng() {
-  const node = host.firstElementChild;
-  fontCss[state.style] ??= await globalThis.htmlToImage.getFontEmbedCSS(node);
-  return globalThis.htmlToImage.toPng(node, { pixelRatio: 3, fontEmbedCSS: fontCss[state.style] });
+const safeShare = $('#safeShare');
+
+// safe = no barcode and no booking ref, for anything that may be posted publicly
+async function ticketPng({ safe = false } = {}) {
+  let node = host.firstElementChild;
+  let temp = null;
+  if (safe) {
+    temp = document.createElement('div');
+    temp.style.cssText = 'position:fixed;left:-10000px;top:0;pointer-events:none';
+    temp.innerHTML = renderTicket(state.style, { ...state.data, ref: '', kind: state.kind, serial }, null);
+    document.body.append(temp);
+    node = temp.firstElementChild;
+  }
+  try {
+    fontCss[state.style] ??= await globalThis.htmlToImage.getFontEmbedCSS(node);
+    return await globalThis.htmlToImage.toPng(node, { pixelRatio: 3, fontEmbedCSS: fontCss[state.style] });
+  } finally {
+    temp?.remove();
+  }
 }
 
 const loadImg = (src) =>
@@ -259,7 +274,7 @@ const loadImg = (src) =>
   });
 
 async function storyBlob() {
-  const img = await loadImg(await ticketPng());
+  const img = await loadImg(await ticketPng({ safe: safeShare.checked }));
   const theme = STYLES[state.style].story;
   const v = viewModel({ ...state.data, kind: state.kind });
   const W = 1080, H = 1920;

@@ -216,7 +216,9 @@ body {
 .style-btn small { display: block; color: var(--muted); font-size: 12px; line-height: 1.25; }
 
 /* ---------- actions ---------- */
-.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.actions .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.actions .safe { margin-top: 12px; font-size: 14px; align-items: flex-start; }
+.actions .safe input { margin-top: 2px; flex: none; }
 .btn {
   flex: 1;
   min-width: 110px;
