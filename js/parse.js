@@ -112,7 +112,7 @@ export const toLines = (items) => toRowsAndLines(items).lines;
 
 const CARRIERS = [
   'FlixBus', 'FlixTrain', 'BlaBlaCar Bus', 'BlaBlaCar', 'RegioJet', 'Arriva', 'Nomago', 'Eurolines', 'Megabus',
-  'National Express', 'Greyhound', 'Amtrak', 'Megabus US', 'Peter Pan', 'JetBlue', 'Delta', 'United Airlines', 'American Airlines', 'Southwest', 'Ouigo', 'SNCF', 'TGV inOui', 'Eurostar', 'Deutsche Bahn', 'ÖBB', 'Nightjet',
+  'National Express', 'Greyhound', 'Amtrak', 'Megabus US', 'Peter Pan', 'JetBlue', 'Delta Air Lines', 'United Airlines', 'American Airlines', 'Southwest Airlines', 'Ouigo', 'SNCF', 'TGV inOui', 'Eurostar', 'Deutsche Bahn', 'ÖBB', 'Nightjet',
   'Trenitalia', 'Frecciarossa', 'Italo', 'Renfe', 'Iryo', 'SBB', 'Slovenske železnice', 'HŽPP', 'PKP Intercity',
   'České dráhy', 'MÁV', 'Thalys', 'Ryanair', 'easyJet', 'Wizz Air', 'Pegasus', 'Turkish Airlines', 'AJet',
   'SunExpress', 'Lufthansa', 'Austrian Airlines', 'Swiss', 'KLM', 'Air France', 'British Airways', 'Vueling',
