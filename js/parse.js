@@ -170,7 +170,7 @@ const NOT_TRAVEL_DATE = /(booked|booking date|issued|purchase|order date|invoice
 function dateInLine(line) {
   let m;
   if ((m = /(\d{4})-(\d{2})-(\d{2})/.exec(line))) return iso(+m[1], +m[2], +m[3]);
-  if ((m = /(?<!\d)(\d{1,2})[./](\d{1,2})[./](\d{4}|\d{2})(?!\d)/.exec(line))) {
+  if ((m = /(?<![\d:])(\d{1,2})\s?[./]\s?(\d{1,2})\s?[./]\s?(\d{4}|\d{2})(?![\d:])/.exec(line))) {
     let d = +m[1], mo = +m[2];
     if (mo > 12 && d <= 12) [d, mo] = [mo, d];
     return iso(+m[3], mo, d);
@@ -319,11 +319,13 @@ function labelValue(L, labels, { same, next = same, ahead = 1, ok = () => true }
     `(?<![\\p{L}\\p{N}])(?:${labels})(?![\\p{L}])(?:\\s*(?:no\\.?|nr\\.?|number|nummer|numarası|code|kodu|id))?\\s*[:#：.]?\\s*`,
     'iu',
   );
+  const labAll = new RegExp(lab.source, 'giu');
   for (let i = 0; i < L.length; i++) {
-    const m = lab.exec(L[i]);
-    if (!m) continue;
-    const after = L[i].slice(m.index + m[0].length).trim();
-    if (after) {
+    const hits = [...L[i].matchAll(labAll)];
+    if (!hits.length) continue;
+    for (const m of hits) {
+      const after = L[i].slice(m.index + m[0].length).trim();
+      if (!after) continue;
       const v = same.exec(after);
       if (v && ok(v[1])) return v[1];
     }
@@ -359,9 +361,19 @@ function nameBeforeCount(L) {
 
 const titleCase = (s) => s.toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase());
 
+// "8:40 AM" → "08:40", "1:15 p.m." → "13:15", so 12-hour times behave like 24-hour ones
+// and "AM" never ends up glued to a city name
+export function to24h(line) {
+  return String(line).replace(/(?<![\d:])(\d{1,2}):(\d{2})\s*([ap])\.?\s?m\.?(?![\p{L}])/giu, (m, h, mi, ap) => {
+    let H = +h % 12;
+    if (ap.toLowerCase() === 'p') H += 12;
+    return `${pad(H)}:${mi}`;
+  });
+}
+
 export function parseFields(lines, today, rows = lines) {
-  const L = lines.map((s) => String(s).replace(/\s+/g, ' ').trim()).filter(Boolean);
-  const R = rows.map((s) => String(s).replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const L = lines.map((s) => to24h(String(s).replace(/\s+/g, ' ').trim())).filter(Boolean);
+  const R = rows.map((s) => to24h(String(s).replace(/\s+/g, ' ').trim())).filter(Boolean);
   const text = L.join('\n');
   const f = {};
 
@@ -482,7 +494,7 @@ function datesInLine(line, today = new Date()) {
     return iso(y, mo, day);
   };
   for (const m of line.matchAll(/(\d{4})-(\d{2})-(\d{2})/g)) push(m, iso(+m[1], +m[2], +m[3]));
-  for (const m of line.matchAll(/(?<!\d)(\d{1,2})[./](\d{1,2})[./](\d{4}|\d{2})(?!\d)/g)) {
+  for (const m of line.matchAll(/(?<![\d:])(\d{1,2})\s?[./]\s?(\d{1,2})\s?[./]\s?(\d{4}|\d{2})(?![\d:])/g)) {
     let d = +m[1], mo = +m[2];
     if (mo > 12 && d <= 12) [d, mo] = [mo, d];
     push(m, iso(+m[3], mo, d));
