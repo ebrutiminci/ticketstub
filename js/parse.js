@@ -18,14 +18,20 @@ async function readPdf(file) {
   const data = new Uint8Array(await file.arrayBuffer());
   const pdf = await globalThis.pdfjsLib.getDocument({ data }).promise;
   const lines = [];
-  let barcode = null;
+  const pages = [];
   for (let p = 1; p <= Math.min(pdf.numPages, 3); p++) {
     const page = await pdf.getPage(p);
     const tc = await page.getTextContent();
     lines.push(...toLines(tc.items));
-    if (!barcode) barcode = await findBarcode(await renderPage(page));
+    pages.push(page);
   }
-  return { fields: parseFields(lines), barcode, lines, kind: 'pdf' };
+  const fields = parseFields(lines);
+  let barcode = null;
+  for (const page of pages) {
+    barcode = await findBarcode(await renderPage(page), { ref: fields.ref });
+    if (barcode) break;
+  }
+  return { fields, barcode, lines, kind: 'pdf' };
 }
 
 async function renderPage(page) {
@@ -267,7 +273,10 @@ export function cleanCity(s) {
   return c;
 }
 
-function labelValue(L, labels, valueRe) {
+// Finds "Label: value", or the label with its value on one of the next lines.
+// Tickets often put labels in one column and values a few text lines further down,
+// so look-ahead lines must match `next` as a whole line.
+function labelValue(L, labels, { same, next = same, ahead = 1, ok = () => true }) {
   const lab = new RegExp(
     `(?<![\\p{L}\\p{N}])(?:${labels})(?![\\p{L}])(?:\\s*(?:no\\.?|nr\\.?|number|nummer|numarası|code|kodu|id))?\\s*[:#：.]?\\s*`,
     'iu',
@@ -276,11 +285,13 @@ function labelValue(L, labels, valueRe) {
     const m = lab.exec(L[i]);
     if (!m) continue;
     const after = L[i].slice(m.index + m[0].length).trim();
-    let v = valueRe.exec(after);
-    if (v) return v[1];
-    if (!after && L[i + 1]) {
-      v = valueRe.exec(L[i + 1].trim());
-      if (v) return v[1];
+    if (after) {
+      const v = same.exec(after);
+      if (v && ok(v[1])) return v[1];
+    }
+    for (let j = 1; j <= ahead && i + j < L.length; j++) {
+      const v = next.exec(L[i + j].trim());
+      if (v && ok(v[1])) return v[1];
     }
   }
   return '';
@@ -289,7 +300,11 @@ function labelValue(L, labels, valueRe) {
 const LABEL_SEAT = 'seat|sitzplatz|platz|koltuk|posto|place|sedež|sedez|asiento|sitz';
 const LABEL_REF =
   'booking number|booking reference|booking code|booking id|booking no|reservation number|reservation code|confirmation number|confirmation code|order number|ticket number|buchungsnummer|buchungscode|auftragsnummer|rezervasyon|pnr|codice prenotazione|référence|reference|localizador|številka rezervacije|ref';
-const LABEL_PAX = 'passengers|passenger|travellers|traveller|traveler|fahrgast|reisender|reisende|yolcu adı|yolcu|passeggero|passager|potnik|pasajero|name';
+const LABEL_PAX =
+  'passengers|passenger|travellers|traveller|traveler|fahrgast|reisender|reisende|yolcu adı|yolcu|passeggero|passager|potnik|pasajero|name|adults|adult|erwachsene|erwachsener|yetişkin|adulto|adulte|odrasli|odrasla oseba';
+const NOT_A_NAME =
+  /(direction|route|platform|seat|operated|station|terminal|gate|class|coach|wagon|economy|business|luggage|bag|ticket|booking|price|total|valid|richtung|linie|gleis|sitz|koltuk|peron|information|boarding)/i;
+const titleCase = (s) => s.toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase());
 
 export function parseFields(lines, today) {
   const L = lines.map((s) => String(s).replace(/\s+/g, ' ').trim()).filter(Boolean);
@@ -318,10 +333,25 @@ export function parseFields(lines, today) {
   f.dep ||= labeledTime(L, DEP_TIME_LABEL);
   f.arr ||= labeledTime(L, ARR_TIME_LABEL);
 
-  f.seat = labelValue(L, LABEL_SEAT, /^(\d{1,3}\s?[A-Z]?)(?![\p{L}\d])/u);
-  f.ref = labelValue(L, LABEL_REF, /^#?\s*([A-Z0-9][A-Z0-9-]{4,24})(?![a-z])/);
-  f.passenger = labelValue(L, LABEL_PAX, /^(?:\d+\s*[:.)]?\s*)?(\p{Lu}[\p{L}'’-]+(?:\s+\p{Lu}[\p{L}'’-]+){1,3})/u);
+  f.seat = labelValue(L, LABEL_SEAT, {
+    same: /^(\d{1,3}\s?[A-Z]?)(?![\p{L}\d])/u,
+    next: /^(\d{1,3}\s?[A-Z]?)$/,
+    ahead: 5,
+  });
+  f.ref = labelValue(L, LABEL_REF, {
+    same: /^#?\s*(\d[\d ]{4,22}\d|[A-Z0-9][A-Z0-9-]{4,24})(?![\w])/,
+    ahead: 2,
+    // must contain a digit, unless it is a 6-letter airline PNR
+    ok: (v) => /\d/.test(v) || /^[A-Z]{6}$/.test(v),
+  });
+  const pax = labelValue(L, LABEL_PAX, {
+    same: /^(?:\d+\s*[:.)]?\s*)?([\p{L}'’-]{2,}(?:\s+[\p{L}'’-]{2,}){1,3})$/u,
+    ahead: 5,
+    ok: (v) => !NOT_A_NAME.test(v),
+  });
 
   if (f.seat) f.seat = f.seat.replace(/\s/g, '');
+  if (f.ref) f.ref = f.ref.replace(/\s/g, '');
+  if (pax) f.passenger = pax === pax.toLowerCase() || pax === pax.toUpperCase() ? titleCase(pax) : pax;
   return Object.fromEntries(Object.entries(f).filter(([, v]) => v));
 }

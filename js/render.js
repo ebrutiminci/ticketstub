@@ -1,35 +1,11 @@
 // Turns ticket data into the HTML of one of the ticket styles.
 
 export const STYLES = {
-  jetage: {
-    name: 'Jet Age',
-    desc: '70s airline ticket, typewriter ink',
-    swatch: 'linear-gradient(#8c3b1a 0 33%, #e2711d 33% 66%, #f2b134 66%)',
-    story: { bg: ['#f6c453', '#e2711d'], ink: '#2b2118' },
-  },
-  kippu: {
-    name: 'Kippu',
-    desc: 'Japanese rail card with a gate stamp',
-    swatch: 'repeating-linear-gradient(45deg, #b9dcc4 0 3px, #dff0e3 3px 7px)',
-    story: { bg: ['#e1f1e4', '#9fd0b0'], ink: '#16201a' },
-  },
-  admit: {
-    name: 'Admit One',
-    desc: 'Cinema stub, big and loud',
-    swatch: 'radial-gradient(circle at 0 0, transparent 8px, #b3122e 8.5px)',
-    story: { bg: ['#3a0612', '#b3122e'], ink: '#f8ecd4' },
-  },
   transfer: {
     name: 'Transfer',
     desc: 'Old city transit slip, AM blue / PM orange',
     swatch: 'linear-gradient(90deg, #ecdfc0 0 55%, #2f5aa8 55% 78%, #e0702a 78%)',
     story: { bg: ['#f1e6cc', '#cdb98c'], ink: '#1c1a17' },
-  },
-  box: {
-    name: 'Box Office',
-    desc: '60s concert ticket, upside-down stub',
-    swatch: 'linear-gradient(90deg, #eb9f98 0 70%, #d9867f 70%)',
-    story: { bg: ['#f4c1b8', '#c9605a'], ink: '#26161a' },
   },
   holo: {
     name: 'Holo',
@@ -37,11 +13,23 @@ export const STYLES = {
     swatch: 'conic-gradient(from 210deg, #ff5fd2, #fff27a, #7af0d0, #6fc8ff, #8a7bff, #ff5fd2)',
     story: { bg: ['#140b2e', '#3b1d6e'], ink: '#ffffff' },
   },
-  pixel: {
-    name: '8-bit',
-    desc: 'Arcade stage card',
-    swatch: 'linear-gradient(135deg, #16153a 0 55%, #ff4fa3 55% 70%, #3cf0ff 70%)',
-    story: { bg: ['#16153a', '#4a1d6e'], ink: '#ffd23f' },
+  scenic: {
+    name: 'Scenic',
+    desc: 'Landscape card, sky follows your departure time',
+    swatch: 'linear-gradient(#7cc8ff 0 45%, #a8dba0 45% 70%, #3f8f63 70%)',
+    story: { bg: ['#bfe6ff', '#fffdf7'], ink: '#1f2a36' },
+  },
+  station: {
+    name: 'Station',
+    desc: 'Pastel ticket, clock shows your departure',
+    swatch: 'radial-gradient(circle at 50% 45%, #fff 0 28%, #f2b3c3 30%)',
+    story: { bg: ['#f8d3dc', '#e98fa8'], ink: '#5a1e3a' },
+  },
+  riso: {
+    name: 'Riso',
+    desc: 'Two-colour risograph print',
+    swatch: 'radial-gradient(circle at 70% 35%, #ff48b0 0 30%, transparent 31%), linear-gradient(#f5f0e4 0 60%, #0078bf 60%)',
+    story: { bg: ['#f5f0e4', '#ffd0ea'], ink: '#0078bf' },
   },
 };
 
@@ -121,151 +109,7 @@ function barcode(bc, souvenirHtml) {
   return `<div class="bc${wide}"><img src="${bc.url}" alt="Ticket barcode"></div>`;
 }
 
-// Small deterministic wobble so typed values look hand-fed into a typewriter
-const WOBBLE = [
-  [-0.6, 1, 0], [0.4, -1, 1], [-0.2, 2, 0], [0.7, 0, -1],
-  [-0.4, 1, 1], [0.3, -2, 0], [-0.7, 0, 1], [0.5, 1, -1],
-];
-const typed = (text, i) => {
-  const [r, dx, dy] = WOBBLE[i % WOBBLE.length];
-  return `<span class="typed" style="--r:${r}deg;--dx:${dx}px;--dy:${dy}px">${esc(text)}</span>`;
-};
-
 /* ---------------- templates ---------------- */
-
-function jetage(v, bc) {
-  const cells = [
-    ['Date', v.dateLong], ['Departs', v.dep], ['Arrives', v.arr], ['Seat', v.seat],
-    ['Carrier', v.op || '—'], ['Passenger', v.pax || '—'], ['Booking ref', v.ref], ['Ticket Nº', v.serial],
-  ];
-  return `
-  <div class="ticket t-jetage">
-    <div class="ja-main">
-      <div class="ja-band"></div>
-      <div class="ja-head"><span>Passenger ticket and baggage check</span><b class="ellip">${esc(v.op)}</b></div>
-      <div class="ja-route">
-        <div class="ja-city"><div class="ja-code">${esc(v.fc)}</div><div class="ja-name ellip">${esc(v.from)}</div></div>
-        <div class="ja-path">${v.durText ? `<span class="ja-dur">${esc(v.durText)}</span>` : ''}</div>
-        <div class="ja-city"><div class="ja-code">${esc(v.tc)}</div><div class="ja-name ellip">${esc(v.to)}</div></div>
-      </div>
-      <div class="ja-grid">
-        ${cells.map(([l, val], i) => `<div class="ja-cell"><span class="lbl">${l}</span>${typed(val, i)}</div>`).join('')}
-      </div>
-      <div class="ja-foot"><span>Not transferable · good for passage on date shown</span><span>${esc(v.dow)}</span></div>
-    </div>
-    <div class="ja-stub">
-      <div class="ja-band"></div>
-      <div class="ja-stub-title">Passenger coupon</div>
-      <div class="ja-stub-route">${esc(v.fc)} · ${esc(v.tc)}</div>
-      ${barcode(bc, 'Souvenir<small>not valid for travel</small>')}
-      <div class="ja-stub-meta">
-        <div><span class="lbl">Date</span>${typed(v.dateShort, 2)}</div>
-        <div><span class="lbl">Seat</span>${typed(v.seat, 5)}</div>
-      </div>
-    </div>
-  </div>`;
-}
-
-function kippu(v, bc) {
-  return `
-  <div class="ticket t-kippu ${sizeClass(v.from, v.to)}">
-    <div class="kp-top">
-      <span class="kp-kind">乗車券</span>
-      <span class="kp-op ellip">${esc(v.op || 'Ticket')}</span>
-      <span class="kp-no">No.${esc(v.serial)}</span>
-    </div>
-    <div class="kp-body">
-      <div class="kp-left">
-        <div class="kp-route">
-          <div class="kp-st">${esc(v.from)}<small>${esc(v.fc)}</small></div>
-          <div class="kp-arrow">▶</div>
-          <div class="kp-st">${esc(v.to)}<small>${esc(v.tc)}</small></div>
-        </div>
-        <div class="kp-info">
-          <div><b>${esc(v.dateDot)}</b><small>当日限り有効</small></div>
-          <div>${esc(v.dep)} 発 → ${esc(v.arr)} 着</div>
-          <div>SEAT <b>${esc(v.seat)}</b> · REF ${esc(v.ref)}</div>
-        </div>
-      </div>
-      <div class="kp-right">${barcode(bc, 'SOUVENIR<small>not valid for travel</small>')}</div>
-    </div>
-    <div class="kp-stamp"><span>${esc(v.fc)}</span><b>${esc(v.dateMD)}</b><span>CHECKED</span></div>
-  </div>`;
-}
-
-function admit(v, bc) {
-  const op = v.op ? ` ★ ${esc(v.op.toUpperCase())}` : '';
-  return `
-  <div class="ticket t-admit ${sizeClass(v.from, v.to)}">
-    <div class="ad-stub">
-      <span class="vert ad-big">Admit one</span>
-      <span class="vert ad-serial">Nº ${esc(v.serial)}</span>
-    </div>
-    <div class="ad-main">
-      <div class="ad-kicker ellip">★ ONE WAY${op} ★</div>
-      <div class="ad-title">
-        <span class="ellip">${esc(v.from)}</span>
-        <span class="ellip"><span class="arr">→</span>${esc(v.to)}</span>
-      </div>
-      <div class="ad-row">
-        <div><small>${esc(v.dow) || 'DATE'}</small><b>${esc(v.dateShort)}</b></div>
-        <div><small>DOORS</small><b>${esc(v.dep)}</b></div>
-        <div><small>SEAT</small><b>${esc(v.seat)}</b></div>
-        <div><small>REF</small><b class="ellip">${esc(v.ref)}</b></div>
-      </div>
-    </div>
-    <div class="ad-side">${barcode(bc, 'SOUVENIR<small>not valid for travel</small>')}</div>
-  </div>`;
-}
-
-// 16×9 pixel bus, drawn with box-shadows (4px per pixel)
-const BUS = [
-  ' YYYYYYYYYYYYYY ',
-  'YYYYYYYYYYYYYYYY',
-  'YCCYCCYCCYCCYCCY',
-  'YCCYCCYCCYCCYCCY',
-  'YYYYYYYYYYYYYYYL',
-  'YOOOOOOOOOOOOOOY',
-  'YYYYYYYYYYYYYYYY',
-  '  KK        KK  ',
-  '  KK        KK  ',
-];
-const BUS_COLORS = { Y: '#ffd23f', C: '#3cf0ff', O: '#ff4fa3', K: '#c9c9e8', L: '#fff7c2' };
-const PX = 4;
-const busShadow = BUS.flatMap((row, y) =>
-  [...row].map((ch, x) => (BUS_COLORS[ch] ? `${x * PX}px ${y * PX}px 0 ${BUS_COLORS[ch]}` : null)).filter(Boolean),
-).join(',');
-
-function pixel(v, bc) {
-  const stats = [
-    ['DATE', v.dateDash], ['SEAT', v.seat],
-    ['START', v.dep], ['GOAL', v.arr],
-    ['TIME', v.durClock], ['P1', v.pax ? v.pax.toUpperCase() : 'YOU'],
-  ];
-  return `
-  <div class="ticket t-pixel ${sizeClass(v.from, v.to)}">
-    <div class="px-left">
-      <div class="px-top"><span class="pink">★ STAGE 1-1</span><span class="cyan ellip">1UP ${esc(v.op.toUpperCase())}</span></div>
-      <div class="px-route">
-        <div class="px-city yel">${esc(v.from)}</div>
-        <div class="px-road"><div class="px-bus" style="width:${16 * PX}px;height:${9 * PX}px"><i style="box-shadow:${busShadow}"></i></div></div>
-        <div class="px-city grn">${esc(v.to)}</div>
-      </div>
-      <div class="px-stats">
-        ${stats.map(([k, val]) => `<span class="dim">${k}</span><span class="v">${esc(val)}</span>`).join('')}
-      </div>
-      <div class="px-foot"><span class="yel">▶ PRESS START TO BOARD</span><span class="dim">CODE ${esc(v.ref)}</span></div>
-    </div>
-    <div class="px-right">${barcode(bc, 'SOUVENIR<small>NOT VALID<br>FOR TRAVEL</small>')}</div>
-  </div>`;
-}
-
-function seatParts(seat) {
-  const m = /^(\d{1,3})\s*([A-Z])$/i.exec(seat || '');
-  if (m) return { row: m[2].toUpperCase(), num: m[1] };
-  if (/^\d{1,3}$/.test(seat || '')) return { row: '—', num: seat };
-  return { row: 'GA', num: seat && seat !== 'FREE' ? seat : 'ANY' };
-}
 
 function transfer(v, bc, raw) {
   const h = raw.dep ? parseInt(raw.dep, 10) : NaN;
@@ -293,7 +137,7 @@ function transfer(v, bc, raw) {
     <div class="tr-head">
       <small>One-way ride · transfer</small>
       <div class="tr-route ellip">${esc(v.from)} – ${esc(v.to)}</div>
-      <small class="ellip">Good until ${esc(v.arr)} on date shown</small>
+      <small class="ellip">Good until ${esc(v.arr)} · date shown</small>
     </div>
     <div class="tr-date"><span class="tr-mon">${esc(v.mon)}.</span><span class="tr-day">${esc(v.day)}</span><span class="tr-yr">${esc(v.year)}<br>${esc(v.dow)}</span></div>
     <div class="tr-mid">
@@ -308,37 +152,6 @@ function transfer(v, bc, raw) {
     <div class="tr-big"><span>${esc(v.day)}</span></div>
     <div class="tr-hours">${hours}</div>
     <div class="tr-band">${band}</div>
-  </div>`;
-}
-
-function box(v, bc) {
-  const s = seatParts(v.seat);
-  return `
-  <div class="ticket t-box ${sizeClass(v.from, v.to)}">
-    <div class="bo-main">
-      <div class="bo-daycol">
-        <div class="bo-row">Row<b>${esc(s.row)}</b></div>
-        <div class="bo-day">${esc(v.day)}</div>
-        <div class="bo-mon">${esc(v.mon)}</div>
-      </div>
-      <div class="bo-center">
-        <div class="bo-head"><small class="ellip">${esc(v.op || 'Box office')} presents</small><div class="bo-seat">Seat<b>${esc(s.num)}</b></div></div>
-        <div class="bo-route">${esc(v.from)}<i>to</i>${esc(v.to)}</div>
-        <div class="bo-lines">
-          <div>${esc(v.dow)} ${esc(v.dateLong)}</div>
-          <div>Departs ${esc(v.dep)} · Arrives ${esc(v.arr)}</div>
-          <div>Ref ${esc(v.ref)}</div>
-        </div>
-      </div>
-      <div class="bo-side">No refunds · Nº ${esc(v.serial)}</div>
-    </div>
-    <div class="bo-stub">
-      <div class="bo-stub-in">
-        <div class="bo-stub-top"><div>Row<b>${esc(s.row)}</b></div><div>Seat<b>${esc(s.num)}</b></div></div>
-        ${barcode(bc, 'Souvenir<small>not valid for travel</small>')}
-        <div class="bo-stub-date">${esc(v.dateShort)} · ${esc(v.fc)}→${esc(v.tc)}</div>
-      </div>
-    </div>
   </div>`;
 }
 
@@ -363,9 +176,174 @@ function holo(v, bc) {
   </div>`;
 }
 
-const TEMPLATES = { jetage, kippu, admit, transfer, box, holo, pixel };
+
+/* ---------- Scenic ---------- */
+
+const PERIODS = {
+  dawn: { label: 'DAWN', sky: ['#ffb88c', '#ffe9d6'], sun: '#ff7a45', sunAt: [300, 214, 34], hills: ['#f6a68a', '#d98a7a', '#8c6a7d'], road: '#fff3e6' },
+  day: { label: 'DAYTIME', sky: ['#7cc8ff', '#e3f5ff'], sun: '#ffd84d', sunAt: [292, 82, 30], hills: ['#a8dba0', '#6fbf7a', '#3f8f63'], road: '#f4f0e0' },
+  dusk: { label: 'DUSK', sky: ['#6d4ea8', '#ff8a65'], sun: '#ffb24d', sunAt: [110, 236, 48], hills: ['#c76a8a', '#8e4f86', '#4a2f6b'], road: '#f6c9a8' },
+  night: { label: 'NIGHT', sky: ['#0d1838', '#2c3f78'], sun: '#fff4cf', sunAt: [290, 84, 22], hills: ['#2a3f78', '#1c2c5a', '#0f1a3a'], road: '#3a4f88' },
+};
+
+function periodOf(dep) {
+  const h = dep ? parseInt(dep, 10) : NaN;
+  if (Number.isNaN(h)) return 'day';
+  if (h >= 21 || h < 5) return 'night';
+  if (h < 8) return 'dawn';
+  if (h < 17) return 'day';
+  return 'dusk';
+}
+
+const STARS = [[30, 40], [72, 22], [118, 58], [160, 30], [205, 70], [240, 26], [330, 40], [352, 120], [60, 110], [180, 120], [250, 140], [20, 170], [140, 160], [320, 170]];
+
+function sceneSvg(key, id) {
+  const p = PERIODS[key];
+  const [sx, sy, sr] = p.sunAt;
+  const sky = `<defs><linearGradient id="sky${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${p.sky[0]}"/><stop offset="1" stop-color="${p.sky[1]}"/></linearGradient></defs>
+    <rect width="380" height="340" fill="url(#sky${id})"/>`;
+  let extras = '';
+  if (key === 'night') {
+    extras += STARS.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${i % 3 ? 1.2 : 1.8}" fill="#fff" opacity="${i % 2 ? .6 : .95}"/>`).join('');
+    extras += `<circle cx="${sx}" cy="${sy}" r="${sr}" fill="${p.sun}"/><circle cx="${sx + 9}" cy="${sy - 6}" r="${sr}" fill="${p.sky[0]}"/>`;
+  } else {
+    extras += `<circle cx="${sx}" cy="${sy}" r="${sr + 14}" fill="${p.sun}" opacity=".25"/><circle cx="${sx}" cy="${sy}" r="${sr}" fill="${p.sun}"/>`;
+  }
+  if (key === 'day') {
+    extras += `<g fill="#fff" opacity=".9"><ellipse cx="90" cy="70" rx="34" ry="12"/><ellipse cx="112" cy="62" rx="22" ry="14"/><ellipse cx="200" cy="112" rx="26" ry="9"/><ellipse cx="216" cy="106" rx="16" ry="10"/></g>`;
+  }
+  if (key === 'dawn' || key === 'day') {
+    extras += `<g fill="none" stroke="#3b3b4f" stroke-width="2" stroke-linecap="round" opacity=".55"><path d="M60 140 q6 -6 12 0 q6 -6 12 0"/><path d="M96 124 q5 -5 10 0 q5 -5 10 0"/></g>`;
+  }
+  const [h1, h2, h3] = p.hills;
+  return `<svg viewBox="0 0 380 340" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+    ${sky}${extras}
+    <path d="M0 232 C 70 192, 140 202, 200 217 S 320 190, 380 206 L380 340 L0 340Z" fill="${h1}"/>
+    <path d="M0 266 C 80 240, 170 250, 230 270 S 330 246, 380 256 L380 340 L0 340Z" fill="${h2}"/>
+    <path d="M178 340 C 186 312, 236 300, 218 282 C 206 270, 186 264, 193 252 L198 252 C 194 264, 216 268, 226 280 C 246 302, 210 314, 222 340 Z" fill="${p.road}" opacity=".9"/>
+    <path d="M0 302 C 90 282, 200 302, 260 312 S 350 296, 380 302 L380 340 L0 340Z" fill="${h3}"/>
+  </svg>`;
+}
+
+function scenic(v, bc, raw) {
+  const key = periodOf(raw.dep);
+  return `
+  <div class="ticket t-scenic ${sizeClass(v.from + ' > ' + v.to)}">
+    <div class="sc-art">
+      ${sceneSvg(key, `${key}-${v.serial}-${Math.random().toString(36).slice(2, 7)}`)}
+      <div class="sc-badge"><small>${esc(v.mon)}</small><b>${esc(v.day)}</b></div>
+      <div class="sc-period">${PERIODS[key].label} · ${esc(v.dep)}</div>
+    </div>
+    <div class="sc-body">
+      <div class="sc-op ellip">${esc(v.op || 'Ticket')} · ${esc(v.dow)} ${esc(v.year)}</div>
+      <div class="sc-route">${esc(v.from)}<i>→</i>${esc(v.to)}</div>
+      <div class="sc-row">
+        <div class="sc-grid">
+          <div><small>DEPARTS</small><b>${esc(v.dep)}</b></div>
+          <div><small>ARRIVES</small><b>${esc(v.arr)}</b></div>
+          <div><small>SEAT</small><b>${esc(v.seat)}</b></div>
+          <div><small>REF</small><b>${esc(v.ref)}</b></div>
+        </div>
+        ${barcode(bc, 'SOUVENIR<small>not valid for travel</small>')}
+      </div>
+    </div>
+  </div>`;
+}
+
+/* ---------- Station ---------- */
+
+function stationSvg(dep) {
+  const ink = '#5a1e3a';
+  const win = '#e58aa3';
+  let hands = '';
+  const t = /^(\d{1,2}):(\d{2})$/.exec(dep || '');
+  if (t) {
+    const h = +t[1] % 12, m = +t[2];
+    const ha = ((h + m / 60) * 30 * Math.PI) / 180;
+    const ma = (m * 6 * Math.PI) / 180;
+    const cx = 150, cy = 74;
+    hands = `<line x1="${cx}" y1="${cy}" x2="${(cx + Math.sin(ha) * 11).toFixed(1)}" y2="${(cy - Math.cos(ha) * 11).toFixed(1)}" stroke="${ink}" stroke-width="2.6" stroke-linecap="round"/>
+      <line x1="${cx}" y1="${cy}" x2="${(cx + Math.sin(ma) * 16).toFixed(1)}" y2="${(cy - Math.cos(ma) * 16).toFixed(1)}" stroke="${ink}" stroke-width="1.6" stroke-linecap="round"/>`;
+  }
+  const ticks = Array.from({ length: 12 }, (_, i) => {
+    const a = (i * 30 * Math.PI) / 180;
+    return `<line x1="${(150 + Math.sin(a) * 17).toFixed(1)}" y1="${(74 - Math.cos(a) * 17).toFixed(1)}" x2="${(150 + Math.sin(a) * 20).toFixed(1)}" y2="${(74 - Math.cos(a) * 20).toFixed(1)}" stroke="${ink}" stroke-width="${i % 3 ? 1 : 2}"/>`;
+  }).join('');
+  const arch = (x, y, w, h) => `<path d="M${x} ${y + h} V${y + w / 2} A${w / 2} ${w / 2} 0 0 1 ${x + w} ${y + w / 2} V${y + h} Z" fill="${win}"/>`;
+  const wins = [];
+  for (const x of [42, 66, 90, 194, 218, 242]) {
+    wins.push(arch(x, 132, 16, 30));
+    wins.push(arch(x, 180, 16, 30));
+  }
+  return `<svg viewBox="0 0 300 238" xmlns="http://www.w3.org/2000/svg">
+    <g fill="#fffaf5">
+      <rect x="28" y="112" width="244" height="118" rx="2"/>
+      <polygon points="22,114 150,90 278,114"/>
+      <rect x="116" y="42" width="68" height="188"/>
+      <polygon points="112,44 150,12 188,44"/>
+      <rect x="104" y="226" width="92" height="6"/>
+      <rect x="96" y="232" width="108" height="6"/>
+    </g>
+    <line x1="150" y1="12" x2="150" y2="0" stroke="${ink}" stroke-width="1.5"/>
+    <polygon points="150,0 164,4 150,8" fill="${win}"/>
+    <rect x="28" y="120" width="244" height="4" fill="${ink}" opacity=".18"/>
+    <rect x="116" y="104" width="68" height="4" fill="${ink}" opacity=".18"/>
+    ${wins.join('')}
+    ${arch(134, 168, 32, 58)}
+    <circle cx="150" cy="74" r="23" fill="#fff" stroke="${ink}" stroke-width="2"/>
+    ${ticks}${hands}
+    <circle cx="150" cy="74" r="2" fill="${ink}"/>
+  </svg>`;
+}
+
+function station(v, bc, raw) {
+  return `
+  <div class="ticket t-station ${sizeClass(v.to)}">
+    <div class="st-kicker">GRAND DEPARTURE</div>
+    <div class="st-title ellip">${esc(v.to)}</div>
+    <div class="st-from ellip">from ${esc(v.from)} · ${esc(v.op || 'one way')}</div>
+    <div class="st-art">${stationSvg(raw.dep)}</div>
+    <div class="st-info">
+      <div><small>DATE</small><b>${esc(v.dateShort)}</b></div>
+      <div><small>DEPART</small><b>${esc(v.dep)}</b></div>
+      <div><small>ARRIVE</small><b>${esc(v.arr)}</b></div>
+      <div><small>SEAT</small><b>${esc(v.seat)}</b></div>
+    </div>
+    <div class="st-bottom">
+      ${barcode(bc, 'SOUVENIR<small>not valid for travel</small>')}
+      <div class="st-fine">Booking ref<b>${esc(v.ref)}</b>${v.pax ? `Passenger<b>${esc(v.pax)}</b>` : ''}Ticket Nº<b>${esc(v.serial)}</b></div>
+    </div>
+  </div>`;
+}
+
+/* ---------- Riso ---------- */
+
+function riso(v, bc) {
+  const codes = `<span>${esc(v.fc)}</span><span>${esc(v.tc)}</span>`;
+  return `
+  <div class="ticket t-riso ${sizeClass(v.from + ' → ' + v.to)}">
+    <div class="ri-sun"></div>
+    <div class="ri-stripe"></div>
+    <div class="ri-top"><span class="ellip">${esc(v.op || 'One way')}</span><span>${esc(v.dateShort)} ${esc(v.year)}</span></div>
+    <div class="ri-codes">${codes}<div class="ri-ghost">${codes}</div></div>
+    <div class="ri-route">${esc(v.from)} → ${esc(v.to)}</div>
+    <div class="ri-grid">
+      <div><small>DEP</small><b>${esc(v.dep)}</b></div>
+      <div><small>ARR</small><b>${esc(v.arr)}</b></div>
+      <div><small>SEAT</small><b>${esc(v.seat)}</b></div>
+      <div><small>DAY</small><b>${esc(v.dow)}</b></div>
+    </div>
+    <div class="ri-cut"></div>
+    <div class="ri-bottom">
+      ${barcode(bc, 'SOUVENIR<small>not valid for travel</small>')}
+      <div class="ri-ref">REF<b>${esc(v.ref)}</b>${v.pax ? `RIDER<b>${esc(v.pax)}</b>` : ''}Nº<b>${esc(v.serial)}</b></div>
+    </div>
+  </div>`;
+}
+
+const TEMPLATES = { transfer, holo, scenic, station, riso };
 
 export function renderTicket(style, data, bc) {
-  const t = TEMPLATES[style] || jetage;
+  const t = TEMPLATES[style] || transfer;
   return t(viewModel(data), bc, data).trim();
 }

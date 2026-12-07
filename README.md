@@ -1,9 +1,9 @@
 # ticketstub
 
-Turn boring PDF bus, train and flight tickets into keepsake tickets. Seven styles: Jet Age (70s airline), Kippu (Japanese rail card), Admit One (cinema stub), Transfer (old city transit slip), Box Office (60s concert ticket), Holo (holographic boarding pass) and 8-bit.
+Turn boring PDF bus, train and flight tickets into keepsake tickets. Five styles: Transfer (old city transit slip, AM blue / PM orange), Holo (holographic boarding pass), Scenic (landscape card whose sky follows your departure time), Station (pastel ticket whose clock shows your departure) and Riso (two-colour risograph print).
 
 - **Drop a PDF or screenshot.** Carrier, route, date, times, seat, booking ref and passenger are guessed from the PDF text (English, German, Turkish, Italian, French, Spanish, Slovenian labels). Everything stays editable.
-- **The barcode is kept.** The QR / Aztec / PDF417 code is cut out of the original page pixel for pixel, so the new ticket should still scan. No barcode → souvenir version.
+- **The barcode is kept.** The QR / Aztec / PDF417 code is cut out of the original page pixel for pixel, so the new ticket should still scan. If a ticket has several codes (e.g. a "download our app" QR), the one containing the booking number wins. No barcode → souvenir version.
 - **Export** a PNG, or a 9:16 story image. On phones there is a Share button.
 - **Private.** Files are read in the browser; nothing is uploaded.
 

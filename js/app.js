@@ -26,7 +26,7 @@ const SAMPLE = {
 };
 
 const state = {
-  style: 'jetage',
+  style: 'transfer',
   data: { ...SAMPLE },
   barcode: globalThis.qrcode ? sampleQr('TICKETSTUB SAMPLE - NOT A REAL TICKET') : null,
   showBarcode: true,

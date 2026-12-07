@@ -3,52 +3,75 @@
 
 const FORMATS = ['qr_code', 'aztec', 'pdf417', 'data_matrix'];
 
-export async function findBarcode(canvas) {
-  const hit = (await viaDetector(canvas)) || viaJsQR(canvas);
-  return hit ? crop(canvas, hit) : null;
+export async function findBarcode(canvas, hint = {}) {
+  let hits = await viaDetector(canvas);
+  if (!hits.length) hits = viaJsQR(canvas);
+  if (!hits.length) return null;
+  return crop(canvas, pickBoarding(hits, canvas, hint));
+}
+
+// Tickets often carry a second code (e.g. "download our app"). Prefer the one
+// that contains the booking number, avoid app/marketing links, then prefer
+// bigger codes higher up on the page.
+const PROMO = /onelink|app\.link|\/app\b|download|play\.google|apps\.apple|itunes|adj\.st|bit\.ly|qr\.flix|utm_/i;
+export function pickBoarding(hits, canvas, { ref = '' } = {}) {
+  const refDigits = String(ref).replace(/\s/g, '');
+  const page = canvas.width * canvas.height;
+  const score = (h) => {
+    const raw = h.raw || '';
+    let s = 0;
+    if (refDigits.length >= 5 && raw.replace(/\s/g, '').includes(refDigits)) s += 100;
+    if (PROMO.test(raw)) s -= 50;
+    s += ((h.w * h.h) / page) * 200; // size
+    s -= (h.y / canvas.height) * 10; // higher on the page
+    return s;
+  };
+  return [...hits].sort((a, b) => score(b) - score(a))[0];
 }
 
 // Native BarcodeDetector (Chrome, Edge, Android): also reads Aztec and PDF417,
 // which many train and flight tickets use.
 async function viaDetector(canvas) {
-  if (!('BarcodeDetector' in globalThis)) return null;
+  if (!('BarcodeDetector' in globalThis)) return [];
   try {
     const supported = await globalThis.BarcodeDetector.getSupportedFormats();
     const formats = FORMATS.filter((f) => supported.includes(f));
-    if (!formats.length) return null;
+    if (!formats.length) return [];
     const found = await new globalThis.BarcodeDetector({ formats }).detect(canvas);
-    if (!found.length) return null;
-    const best = found.sort((a, b) => area(b.boundingBox) - area(a.boundingBox))[0];
-    const r = best.boundingBox;
-    return { x: r.x, y: r.y, w: r.width, h: r.height, format: best.format };
+    return found.map((b) => {
+      const r = b.boundingBox;
+      return { x: r.x, y: r.y, w: r.width, h: r.height, format: b.format, raw: b.rawValue };
+    });
   } catch {
-    return null;
+    return [];
   }
 }
 
-const area = (r) => r.width * r.height;
-
 // jsQR fallback (QR only) for browsers without BarcodeDetector, e.g. Firefox, desktop Safari.
+// jsQR returns one code at a time, so blank out each hit and scan again.
 function viaJsQR(canvas) {
-  if (!globalThis.jsQR) return null;
+  if (!globalThis.jsQR) return [];
   const max = 1600;
   const k = Math.min(1, max / Math.max(canvas.width, canvas.height));
-  let src = canvas;
-  if (k < 1) {
-    src = document.createElement('canvas');
-    src.width = Math.round(canvas.width * k);
-    src.height = Math.round(canvas.height * k);
-    src.getContext('2d').drawImage(canvas, 0, 0, src.width, src.height);
-  }
+  const src = document.createElement('canvas');
+  src.width = Math.round(canvas.width * k);
+  src.height = Math.round(canvas.height * k);
   const ctx = src.getContext('2d', { willReadFrequently: true });
-  const img = ctx.getImageData(0, 0, src.width, src.height);
-  const code = globalThis.jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
-  if (!code) return null;
-  const pts = ['topLeftCorner', 'topRightCorner', 'bottomLeftCorner', 'bottomRightCorner'].map((p) => code.location[p]);
-  const xs = pts.map((p) => p.x / k);
-  const ys = pts.map((p) => p.y / k);
-  const x = Math.min(...xs), y = Math.min(...ys);
-  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y, format: 'qr_code' };
+  ctx.drawImage(canvas, 0, 0, src.width, src.height);
+  const hits = [];
+  for (let n = 0; n < 4; n++) {
+    const img = ctx.getImageData(0, 0, src.width, src.height);
+    const code = globalThis.jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
+    if (!code) break;
+    const pts = ['topLeftCorner', 'topRightCorner', 'bottomLeftCorner', 'bottomRightCorner'].map((p) => code.location[p]);
+    const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+    const x = Math.min(...xs), y = Math.min(...ys), w = Math.max(...xs) - x, h = Math.max(...ys) - y;
+    hits.push({ x: x / k, y: y / k, w: w / k, h: h / k, format: 'qr_code', raw: code.data });
+    const pad = Math.max(w, h) * 0.15;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(x - pad, y - pad, w + pad * 2, h + pad * 2);
+  }
+  return hits;
 }
 
 function crop(canvas, r) {
