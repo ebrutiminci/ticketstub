@@ -30,21 +30,14 @@
 </head>
 <body>
   <header class="top">
-    <div class="top-in">
-      <div class="sign">
-        <span class="sign-name">ticketstub</span>
-        <span class="sign-sub">Biglietteria · Ticket office for keepsakes</span>
-      </div>
-      <svg class="clock" id="clock" viewBox="0 0 100 100" aria-hidden="true"></svg>
-    </div>
-    <div class="livery" aria-hidden="true"></div>
+    <div class="brand">ticketstub</div>
+    <p class="tag">Turn boring PDF tickets and bookings into keepsakes. <span>Nothing leaves your browser.</span></p>
   </header>
-  <p class="tag">Turn boring PDF tickets and bookings into keepsakes. <span>Nothing leaves your browser.</span></p>
 
   <main class="layout">
     <section class="panel">
       <div class="step">
-        <h2><span class="plat"><small>Platform</small>1</span>Drop your ticket</h2>
+        <h2><span>1</span>Drop your ticket</h2>
         <label id="drop" class="drop">
           <input type="file" id="file" accept="application/pdf,image/*" hidden>
           <strong>Drop a PDF or screenshot here</strong>
@@ -55,7 +48,7 @@
 
       <div class="step">
         <div class="step-head">
-          <h2><span class="plat"><small>Platform</small>2</span>Check the details</h2>
+          <h2><span>2</span>Check the details</h2>
           <div class="kind" role="group" aria-label="Ticket type">
             <button type="button" data-kind="travel" aria-pressed="true">Trip</button>
             <button type="button" data-kind="stay" aria-pressed="false">Stay</button>
@@ -98,12 +91,8 @@
       </div>
 
       <div class="step">
-        <h2><span class="plat"><small>Platform</small>3</span>Pick a style</h2>
-        <div class="board">
-          <div class="board-head"><span>Departures</span><span>Partenze</span></div>
-          <div class="board-cols" aria-hidden="true"><span>Time</span><span>Style</span><span>Status</span></div>
-          <div id="styles" class="styles"></div>
-        </div>
+        <h2><span>3</span>Pick a style</h2>
+        <div id="styles" class="styles"></div>
       </div>
 
       <div class="step actions">
@@ -118,15 +107,13 @@
     </section>
 
     <section class="stage" id="stage">
-      <div class="stage-sign" aria-hidden="true"><span>Ticket office</span><i></i><span>Biglietteria</span></div>
       <div class="scale-box" id="scaleBox"><div id="ticketHost"></div></div>
       <p class="fine">Keep your original ticket as well. The barcode is copied pixel for pixel, but an operator can still ask for their own format.</p>
     </section>
   </main>
 
   <footer class="foot">
-    <div class="livery" aria-hidden="true"></div>
-    <p>Your file is read on this device only. Carrier names are shown as plain text; ticketstub is not affiliated with any carrier or railway.</p>
+    Your file is read on this device only. Carrier names are shown as plain text; ticketstub is not affiliated with any carrier.
   </footer>
 </body>
 </html>
