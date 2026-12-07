@@ -44,7 +44,7 @@ const SAMPLE_STAY = {
 const state = {
   kind: 'travel',
   style: 'transfer',
-  lastStyle: { travel: 'transfer', stay: 'keytag' },
+  lastStyle: { travel: 'transfer', stay: 'luggage' },
   data: { ...SAMPLE, ...SAMPLE_STAY },
   barcode: globalThis.qrcode ? sampleQr('TICKETSTUB SAMPLE - NOT A REAL TICKET') : null,
   showBarcode: true,

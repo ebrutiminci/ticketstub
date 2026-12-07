@@ -2,8 +2,8 @@
 
 Turn boring PDF bus, train and flight tickets, and hotel bookings, into keepsake tickets.
 
-- **Trip styles:** Transfer, Holo, Scenic, Station, Railroad, Deco, Mono Pass, Editorial, Relic, Riso
-- **Stay styles:** Key Tag, Luggage Label, Holo, Station, Deco, Editorial, Relic
+- **Trip styles:** Transfer, Holo, Scenic, Station, Deco, Relic, Riso
+- **Stay styles:** Luggage Label, Holo, Station, Deco, Relic
 - Trip or stay is detected automatically (check-in / check-out, nights, room…) and can be switched by hand.
 
 - **Drop a PDF or screenshot.** Carrier, route, date, times, seat, booking ref and passenger are guessed from the PDF text (English, German, Turkish, Italian, French, Spanish, Slovenian labels). Everything stays editable.

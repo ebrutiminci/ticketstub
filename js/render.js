@@ -1,13 +1,6 @@
 // Turns ticket data into the HTML of one of the ticket styles.
 
 export const STYLES = {
-  keytag: {
-    kinds: ['stay'],
-    name: 'Key Tag',
-    desc: 'Vintage hotel key fob, gold on burgundy',
-    swatch: 'radial-gradient(circle at 50% 22%, #c9a24a 0 5px, transparent 6px), radial-gradient(ellipse at 40% 30%, #a3283a, #4a0c17)',
-    story: { bg: ['#2a0c12', '#6e1323'], ink: '#e8c77a' },
-  },
   luggage: {
     kinds: ['stay'],
     name: 'Luggage Label',
@@ -43,33 +36,12 @@ export const STYLES = {
     swatch: 'radial-gradient(circle at 50% 45%, #fff 0 28%, #f2b3c3 30%)',
     story: { bg: ['#f8d3dc', '#e98fa8'], ink: '#5a1e3a' },
   },
-  railroad: {
-    kinds: ['travel'],
-    name: 'Railroad',
-    desc: 'Victorian ticket with an engraved locomotive',
-    swatch: 'repeating-linear-gradient(45deg, #3b2a1a 0 1px, transparent 1px 4px), #efe4c8',
-    story: { bg: ['#efe4c8', '#b99c6a'], ink: '#3b2a1a' },
-  },
   deco: {
     kinds: ['travel', 'stay'],
     name: 'Deco',
     desc: 'Art deco navy and gold',
     swatch: 'radial-gradient(circle at 50% 100%, #d4af6a 0 30%, #0f1b2d 31% 40%, #d4af6a 41% 44%, #0f1b2d 45%)',
     story: { bg: ['#0a1320', '#1d3050'], ink: '#d4af6a' },
-  },
-  mono: {
-    kinds: ['travel'],
-    name: 'Mono Pass',
-    desc: 'Bold black-and-white boarding pass',
-    swatch: 'linear-gradient(#111 0 32%, #fbfbf8 32% 82%, #111 82%)',
-    story: { bg: ['#fbfbf8', '#d9d9d2'], ink: '#111111' },
-  },
-  editorial: {
-    kinds: ['travel', 'stay'],
-    name: 'Editorial',
-    desc: 'Poster-style pass, big city name',
-    swatch: 'linear-gradient(135deg, #ef8fa0 0 34%, #f6efe6 34%)',
-    story: { bg: ['#f6efe6', '#f4c3cc'], ink: '#111111' },
   },
   relic: {
     kinds: ['travel', 'stay'],
@@ -483,26 +455,6 @@ function relic(v, bc) {
 
 const KEEPSAKE = 'KEEPSAKE<small>not a booking voucher</small>';
 
-function keytag(v, bc) {
-  const name = v.property || (v.city ? `Hotel ${v.city}` : 'Grand Hotel');
-  const no = v.roomNo || v.serial.slice(-3);
-  return `
-  <div class="ticket t-keytag ${sizeClass(name)}">
-    <div class="kt-tag">
-      <div class="kt-hotel">${esc(name)}</div>
-      <div class="kt-city ellip">${esc(v.city || v.platform)}</div>
-      <div class="kt-no"><small>Nº</small>${esc(no)}</div>
-      <div class="kt-dates">${esc(v.range)} ${esc(v.inYear)}</div>
-      <div class="kt-meta">${esc([v.nightsText, v.guests].filter(Boolean).join(' · '))}</div>
-      <div class="kt-bottom">
-        ${bc ? `<div class="kt-bc">${barcode(bc, '')}</div>` : ''}
-        <div class="kt-fine">If found, please drop in any letterbox.<br>Postage guaranteed.</div>
-      </div>
-    </div>
-    <div class="kt-ring"></div>
-  </div>`;
-}
-
 function luggage(v, bc) {
   const id = `lb${Math.random().toString(36).slice(2, 8)}`;
   const name = (v.property || (v.city ? `Hotel ${v.city}` : 'Grand Hotel')).toUpperCase();
@@ -616,79 +568,7 @@ function relicStay(v, bc) {
   </div>`;
 }
 
-/* =========================================================
-   Pinterest round 2: Railroad, Deco, Mono Pass, Editorial
-   ========================================================= */
-
-const FLIGHT = /\b(ryanair|easyjet|wizz air|pegasus|ajet|sunexpress|lufthansa|swiss|klm|vueling|transavia|lot|\w+ airlines|\w+ airways|air \w+)\b/i;
-const RAIL = /(bahn|öbb|sbb|sncf|tgv|ouigo|trenitalia|frecciarossa|italo|renfe|iryo|železnice|hžpp|pkp|české dráhy|máv|thalys|eurostar|nightjet|flixtrain|regiojet|train|rail)/i;
-const modeOf = (op) => (FLIGHT.test(op || '') ? 'plane' : RAIL.test(op || '') ? 'train' : 'bus');
-
-function icon(mode, color = 'currentColor') {
-  if (mode === 'plane')
-    return `<svg viewBox="0 0 48 48" fill="${color}"><path d="M44 27v-4L27 13V5.5a3 3 0 0 0-6 0V13L4 23v4l17-5v10l-5 3.5V38l8-2 8 2v-2.5L27 32V22z"/></svg>`;
-  if (mode === 'train')
-    return `<svg viewBox="0 0 48 48" fill="${color}"><path d="M24 4c-9 0-14 1.5-14 8v20a6 6 0 0 0 6 6l-4 4v2h4l5-6h6l5 6h4v-2l-4-4a6 6 0 0 0 6-6V12c0-6.5-5-8-14-8zm-10 8h20v10H14zm3 22a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm14 0a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"/></svg>`;
-  return `<svg viewBox="0 0 48 48" fill="${color}"><path d="M10 6h28a4 4 0 0 1 4 4v26a3 3 0 0 1-3 3h-1v3a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2v-3H16v3a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2v-3H9a3 3 0 0 1-3-3V10a4 4 0 0 1 4-4zm1 6v12h26V12zm3 20a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zm20 0a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg>`;
-}
-
-// engraving-style steam locomotive
-function locomotiveSvg(id) {
-  const ink = '#3b2a1a';
-  const wheel = (cx, cy, r) =>
-    `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${ink}" stroke-width="2.5"/>` +
-    Array.from({ length: 8 }, (_, i) => {
-      const a = (i * Math.PI) / 4;
-      return `<line x1="${cx}" y1="${cy}" x2="${(cx + Math.cos(a) * r).toFixed(1)}" y2="${(cy + Math.sin(a) * r).toFixed(1)}" stroke="${ink}" stroke-width="1.2"/>`;
-    }).join('') +
-    `<circle cx="${cx}" cy="${cy}" r="3" fill="${ink}"/>`;
-  return `<svg viewBox="0 0 340 160" xmlns="http://www.w3.org/2000/svg">
-    <defs><pattern id="h${id}" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="4" stroke="${ink}" stroke-width="1.1"/></pattern></defs>
-    <g fill="none" stroke="${ink}" stroke-width="1.4" opacity=".75">
-      <circle cx="112" cy="26" r="10"/><circle cx="96" cy="16" r="13"/><circle cx="74" cy="12" r="16"/><circle cx="48" cy="14" r="18"/><circle cx="22" cy="20" r="14"/>
-    </g>
-    <line x1="0" y1="146" x2="340" y2="146" stroke="${ink}" stroke-width="2"/>
-    <line x1="0" y1="152" x2="340" y2="152" stroke="${ink}" stroke-width="1" stroke-dasharray="10 6"/>
-    <rect x="96" y="70" width="140" height="44" rx="20" fill="url(#h${id})" stroke="${ink}" stroke-width="2.5"/>
-    <rect x="118" y="38" width="16" height="34" fill="${ink}"/><rect x="112" y="32" width="28" height="8" fill="${ink}"/>
-    <path d="M160 70 q10 -18 20 0" fill="url(#h${id})" stroke="${ink}" stroke-width="2"/>
-    <rect x="236" y="50" width="56" height="64" fill="url(#h${id})" stroke="${ink}" stroke-width="2.5"/>
-    <rect x="230" y="44" width="68" height="8" fill="${ink}"/>
-    <rect x="248" y="60" width="32" height="22" fill="#efe4c8" stroke="${ink}" stroke-width="2"/>
-    <rect x="86" y="108" width="214" height="10" fill="${ink}"/>
-    <path d="M96 118 L66 140 L96 140 Z" fill="url(#h${id})" stroke="${ink}" stroke-width="2"/>
-    <rect x="300" y="88" width="34" height="30" fill="url(#h${id})" stroke="${ink}" stroke-width="2"/>
-    ${wheel(132, 128, 18)}${wheel(176, 128, 18)}${wheel(220, 128, 18)}${wheel(272, 134, 11)}
-    <line x1="132" y1="128" x2="220" y2="128" stroke="${ink}" stroke-width="4"/>
-    <circle cx="96" cy="88" r="7" fill="#efe4c8" stroke="${ink}" stroke-width="2.5"/>
-  </svg>`;
-}
-
-function railroad(v, bc) {
-  return `
-  <div class="ticket t-railroad ${sizeClass(v.from, v.to)}">
-    <div class="rr-frame"><i class="c1">✺</i><i class="c2">✺</i><i class="c3">✺</i><i class="c4">✺</i></div>
-    <div class="rr-kicker">Good for one passage</div>
-    <div class="rr-company ellip">${esc(v.op || 'Grand Trunk')} &amp; Co.</div>
-    <div class="rr-art">${locomotiveSvg(v.serial + Math.random().toString(36).slice(2, 6))}</div>
-    <div class="rr-title">TICKET</div>
-    <div class="rr-route">
-      <div><span>From</span><b class="ellip">${esc(v.from)}</b></div>
-      <div><span>To</span><b class="ellip">${esc(v.to)}</b></div>
-    </div>
-    <div class="rr-grid">
-      <div><small>Date</small><b>${esc(v.dateShort)}</b></div>
-      <div><small>Departs</small><b>${esc(v.dep)}</b></div>
-      <div><small>Arrives</small><b>${esc(v.arr)}</b></div>
-      <div><small>Seat</small><b>${esc(v.seat)}</b></div>
-    </div>
-    <div class="rr-band">First class · Admit one</div>
-    <div class="rr-bottom">
-      <div class="rr-serial">Nº ${esc(v.serial)}<br><small>${esc(v.ref)}</small></div>
-      ${barcode(bc, 'Souvenir<small>not valid for travel</small>')}
-    </div>
-  </div>`;
-}
+/* ---------- Deco (trip + stay) ---------- */
 
 const DECO_FAN = `<svg viewBox="0 0 300 120" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="#d4af6a">
   ${[110, 90, 70, 50].map((r, i) => `<path d="M${150 - r} 120 A${r} ${r} 0 0 1 ${150 + r} 120" stroke-width="${i === 0 ? 2.5 : 1.5}"/>`).join('')}
@@ -724,62 +604,9 @@ function deco(v, bc) {
   </div>`;
 }
 
-function mono(v, bc) {
-  const mode = modeOf(v.op);
-  const label = mode === 'plane' ? 'BOARDING PASS' : mode === 'train' ? 'TRAIN TICKET' : 'BUS TICKET';
-  return `
-  <div class="ticket t-mono">
-    <div class="mo-main">
-      <div class="mo-head"><span>${label}</span><span class="mo-op ellip">${esc(v.op)}</span></div>
-      <div class="mo-route">
-        <div><b>${esc(v.fc)}</b><small class="ellip">${esc(v.from)}</small></div>
-        <div class="mo-icon ${mode}">${icon(mode)}</div>
-        <div><b>${esc(v.tc)}</b><small class="ellip">${esc(v.to)}</small></div>
-      </div>
-      <div class="mo-grid">
-        <div><small>DATE</small><b>${esc(v.dateShort)}</b></div>
-        <div><small>DEPARTS</small><b>${esc(v.dep)}</b></div>
-        <div><small>ARRIVES</small><b>${esc(v.arr)}</b></div>
-        <div class="inv"><small>SEAT</small><b>${esc(v.seat)}</b></div>
-      </div>
-      <div class="mo-foot"><span class="ellip">${esc(v.pax ? v.pax.toUpperCase() : 'PASSENGER')}</span><span>REF ${esc(v.ref)}</span></div>
-    </div>
-    <div class="mo-stub">
-      <div class="mo-head"><span>${esc(v.fc)} → ${esc(v.tc)}</span></div>
-      ${barcode(bc, 'SOUVENIR<small>not valid for travel</small>')}
-      <div class="mo-stub-meta"><div><small>DATE</small><b>${esc(v.dateShort)}</b></div><div><small>SEAT</small><b>${esc(v.seat)}</b></div></div>
-    </div>
-  </div>`;
-}
-
-function editorial(v, bc) {
-  const stay = v.kind === 'stay';
-  const big = stay ? v.city || v.property || 'Somewhere' : v.to;
-  const code = stay ? v.cc : v.tc;
-  const words = String(big).toUpperCase().split(/\s+/).slice(0, 3);
-  const longest = Math.max(...words.map((w) => w.length));
-  const fs = longest > 10 ? 54 : longest > 8 ? 66 : longest > 6 ? 80 : 96;
-  const rows = stay
-    ? [['Stay', v.property || v.city], ['Booked via', v.platform || '—'], ['Dates', `${v.range} ${v.inYear}`], ['Check-in', `${v.inTime} → ${v.outTime}`]]
-    : [['From', v.from], [modeOf(v.op) === 'plane' ? 'Flight' : 'Carrier', v.op || '—'], ['Date', `${v.dow} ${v.dateLong}`], ['Time', `${v.dep} → ${v.arr}`]];
-  return `
-  <div class="ticket t-editorial">
-    <div class="ed-top">
-      <span class="ed-code">${esc(code)}</span>
-      <span class="ed-icons">${stay ? '<b>★</b>' : icon(modeOf(v.op))}<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3"><circle cx="24" cy="24" r="19"/><ellipse cx="24" cy="24" rx="8" ry="19"/><line x1="5" y1="24" x2="43" y2="24"/></svg></span>
-    </div>
-    <div class="ed-big" style="font-size:${fs}px">${words.map((w) => `<span>${esc(w)}</span>`).join('')}</div>
-    <div class="ed-rows">${rows.map(([k, val]) => `<div><small>${k}</small><b class="ellip">${esc(val)}</b></div>`).join('')}</div>
-    <div class="ed-bottom">
-      ${barcode(bc, stay ? KEEPSAKE : 'SOUVENIR<small>not valid for travel</small>')}
-      <div class="ed-ref">${esc(v.seat && !stay ? `Seat ${v.seat}` : v.room || '')}<br>Ref ${esc(v.ref)}<br>Nº ${esc(v.serial)}</div>
-    </div>
-  </div>`;
-}
-
 const TEMPLATES = {
-  travel: { transfer, holo, scenic, station, railroad, deco, mono, editorial, relic, riso },
-  stay: { keytag, luggage, station: stationStay, holo: holoStay, deco, editorial, relic: relicStay },
+  travel: { transfer, holo, scenic, station, deco, relic, riso },
+  stay: { luggage, station: stationStay, holo: holoStay, deco, relic: relicStay },
 };
 
 export const stylesFor = (kind) => Object.keys(STYLES).filter((k) => STYLES[k].kinds.includes(kind));
