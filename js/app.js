@@ -75,7 +75,9 @@ function fit() {
   const h = t.offsetHeight;
   const cs = getComputedStyle(stage);
   const avail = stage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-  const s = Math.min(1, avail / w);
+  // on phones also keep tall (portrait) tickets within ~70% of the screen height
+  const maxH = window.innerWidth < 880 ? window.innerHeight * 0.7 : Infinity;
+  const s = Math.min(1, avail / w, maxH / h);
   host.style.transform = `scale(${s})`;
   scaleBox.style.width = `${w * s}px`;
   scaleBox.style.height = `${h * s}px`;
@@ -141,24 +143,74 @@ showBc.addEventListener('change', () => {
 /* ---------------- style picker ---------------- */
 
 const stylesEl = $('#styles');
+
+// Each style is a train on the departure board: a time, its name in split flaps, a status
+const boardTime = (i) => {
+  const m = 6 * 60 + 5 + i * 37;
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+};
+const flapsFor = (name) =>
+  [...name.toUpperCase()]
+    .map((ch, i) => (ch === ' ' ? '<span class="flap sp"></span>' : `<span class="flap" style="--i:${i}">${ch}</span>`))
+    .join('');
+
 function buildStylePicker(ids) {
   stylesEl.replaceChildren();
-  for (const id of ids) {
+  ids.forEach((id, i) => {
     const s = STYLES[id];
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'style-btn';
     b.dataset.style = id;
-    b.innerHTML = `<i style="background:${s.swatch}"></i><span><b>${s.name}</b><small>${s.desc}</small></span>`;
+    b.innerHTML = `<span class="b-time">${boardTime(i)}</span>
+      <span class="b-name"><span class="flaps" aria-label="${s.name}">${flapsFor(s.name)}</span><span class="b-desc">${s.desc}</span></span>
+      <span class="b-status">ON TIME</span>`;
     b.addEventListener('click', () => setStyle(id));
     stylesEl.append(b);
-  }
+  });
 }
 
 function setStyle(id) {
+  const changed = state.style !== id;
   state.style = id;
-  for (const b of stylesEl.children) b.setAttribute('aria-pressed', String(b.dataset.style === id));
+  for (const b of stylesEl.children) {
+    const on = b.dataset.style === id;
+    b.setAttribute('aria-pressed', String(on));
+    b.querySelector('.b-status').textContent = on ? 'BOARDING' : 'ON TIME';
+    if (on && changed) {
+      b.classList.remove('flip');
+      void b.offsetWidth; // restart the flap animation
+      b.classList.add('flip');
+    }
+  }
   render();
+}
+
+/* ---------------- station clock ---------------- */
+
+const clock = $('#clock');
+if (clock) {
+  const ticks = Array.from({ length: 60 }, (_, i) => {
+    const a = (i * 6 * Math.PI) / 180;
+    const r1 = i % 5 ? 41 : 36;
+    return `<line x1="${50 + Math.sin(a) * r1}" y1="${50 - Math.cos(a) * r1}" x2="${50 + Math.sin(a) * 44}" y2="${50 - Math.cos(a) * 44}" stroke="#1d1a16" stroke-width="${i % 5 ? 1 : 3}"/>`;
+  }).join('');
+  clock.innerHTML = `<circle cx="50" cy="50" r="49" fill="#1d1a16"/><circle cx="50" cy="50" r="46" fill="#f8f4ea"/>${ticks}
+    <line id="hh" x1="50" y1="56" x2="50" y2="27" stroke="#1d1a16" stroke-width="5" stroke-linecap="square"/>
+    <line id="mh" x1="50" y1="58" x2="50" y2="12" stroke="#1d1a16" stroke-width="3.4" stroke-linecap="square"/>
+    <line id="sh" x1="50" y1="62" x2="50" y2="14" stroke="#1d1a16" stroke-width="1.2"/>
+    <circle cx="50" cy="50" r="2.6" fill="#1d1a16"/>`;
+  const set = (el, deg) => el.setAttribute('transform', `rotate(${deg} 50 50)`);
+  const hh = clock.querySelector('#hh'), mh = clock.querySelector('#mh'), sh = clock.querySelector('#sh');
+  const tick = () => {
+    const d = new Date();
+    const s = d.getSeconds(), m = d.getMinutes(), h = d.getHours() % 12;
+    set(sh, s * 6);
+    set(mh, m * 6 + s * 0.1);
+    set(hh, h * 30 + m * 0.5);
+  };
+  tick();
+  setInterval(tick, 1000);
 }
 
 /* ---------------- file input ---------------- */
