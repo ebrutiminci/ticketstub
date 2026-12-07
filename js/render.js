@@ -67,13 +67,33 @@ export const esc = (s) =>
 
 const pad = (n) => String(n).padStart(2, '0');
 
+// Well-known city codes (mostly IATA metro codes), keyed by name without accents
+const CITY_CODES = {
+  'new york': 'NYC', 'new york city': 'NYC', 'los angeles': 'LAX', 'san francisco': 'SFO', 'san diego': 'SAN', 'las vegas': 'LAS',
+  'washington': 'WAS', 'chicago': 'CHI', 'new orleans': 'NOL', 'salt lake city': 'SLC', 'mexico city': 'MEX', 'ciudad de mexico': 'MEX',
+  'rio de janeiro': 'RIO', 'sao paulo': 'SAO', 'buenos aires': 'BUE', 'hong kong': 'HKG', 'kuala lumpur': 'KUL', 'tel aviv': 'TLV',
+  'praha': 'PRG', 'prague': 'PRG', 'wien': 'VIE', 'vienna': 'VIE', 'munchen': 'MUC', 'munich': 'MUC', 'venezia': 'VCE', 'venice': 'VCE',
+  'bratislava': 'BTS', 'frankfurt am main': 'FRA', 'frankfurt': 'FRA', 'koln': 'CGN', 'cologne': 'CGN', 'zurich': 'ZRH', 'geneve': 'GVA',
+  'geneva': 'GVA', 'istanbul': 'IST', 'london': 'LON', 'paris': 'PAR', 'roma': 'ROM', 'rome': 'ROM', 'milano': 'MIL', 'milan': 'MIL',
+  'firenze': 'FLR', 'florence': 'FLR', 'napoli': 'NAP', 'naples': 'NAP', 'warszawa': 'WAW', 'warsaw': 'WAW', 'krakow': 'KRK',
+  'budapest': 'BUD', 'zagreb': 'ZAG', 'beograd': 'BEG', 'belgrade': 'BEG', 'athina': 'ATH', 'athens': 'ATH', 'lisboa': 'LIS',
+  'lisbon': 'LIS', 'barcelona': 'BCN', 'madrid': 'MAD', 'amsterdam': 'AMS', 'bruxelles': 'BRU', 'brussels': 'BRU', 'kobenhavn': 'CPH',
+  'copenhagen': 'CPH', 'st. petersburg': 'LED', 'saint petersburg': 'LED',
+};
+const MINOR = new Set(['am', 'an', 'de', 'del', 'della', 'di', 'da', 'do', 'la', 'le', 'les', 'el', 'sur', 'upon', 'on', 'of', 'the', 'im', 'in', 'bei', 'nad', 'pod']);
+
 export function cityCode(city) {
-  const s = String(city || '')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^A-Za-z]/g, '')
-    .toUpperCase();
-  return s ? s.slice(0, 3).padEnd(3, s.slice(-1)) : '···';
+  const plain = String(city || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i').trim();
+  if (!plain) return '···';
+  const known = CITY_CODES[plain.toLowerCase().replace(/\s+/g, ' ')];
+  if (known) return known;
+  const words = plain.split(/[\s-]+/).map((w) => w.replace(/[^A-Za-z]/g, '')).filter((w) => w && !MINOR.has(w.toLowerCase()));
+  if (!words.length) return '···';
+  let code;
+  if (words.length >= 3) code = words.slice(0, 3).map((w) => w[0]).join(''); // Salt Lake City → SLC
+  else if (words.length === 2) code = words[0][0] + words[1].slice(0, 2); // Santa Monica → SMO
+  else code = words[0].slice(0, 3);
+  return code.toUpperCase().padEnd(3, code.slice(-1).toUpperCase());
 }
 
 function dateParts(iso) {
