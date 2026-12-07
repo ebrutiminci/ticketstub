@@ -1,0 +1,247 @@
+// Turns ticket data into the HTML of one of the ticket styles.
+
+export const STYLES = {
+  jetage: {
+    name: 'Jet Age',
+    desc: '70s airline ticket, typewriter ink',
+    swatch: 'linear-gradient(#8c3b1a 0 33%, #e2711d 33% 66%, #f2b134 66%)',
+    story: { bg: ['#f6c453', '#e2711d'], ink: '#2b2118' },
+  },
+  kippu: {
+    name: 'Kippu',
+    desc: 'Japanese rail card with a gate stamp',
+    swatch: 'repeating-linear-gradient(45deg, #b9dcc4 0 3px, #dff0e3 3px 7px)',
+    story: { bg: ['#e1f1e4', '#9fd0b0'], ink: '#16201a' },
+  },
+  admit: {
+    name: 'Admit One',
+    desc: 'Cinema stub, big and loud',
+    swatch: 'radial-gradient(circle at 0 0, transparent 8px, #b3122e 8.5px)',
+    story: { bg: ['#3a0612', '#b3122e'], ink: '#f8ecd4' },
+  },
+  pixel: {
+    name: '8-bit',
+    desc: 'Arcade stage card',
+    swatch: 'linear-gradient(135deg, #16153a 0 55%, #ff4fa3 55% 70%, #3cf0ff 70%)',
+    story: { bg: ['#16153a', '#4a1d6e'], ink: '#ffd23f' },
+  },
+};
+
+const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+
+export const esc = (s) =>
+  String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const pad = (n) => String(n).padStart(2, '0');
+
+export function cityCode(city) {
+  const s = String(city || '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^A-Za-z]/g, '')
+    .toUpperCase();
+  return s ? s.slice(0, 3).padEnd(3, s.slice(-1)) : '···';
+}
+
+function dateParts(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+  if (!m) return null;
+  const y = +m[1], mo = +m[2], d = +m[3];
+  const dow = DAYS[new Date(y, mo - 1, d).getDay()];
+  return { y, mo, d, dow };
+}
+
+export function duration(a, b) {
+  if (!a || !b) return '';
+  const [h1, m1] = a.split(':').map(Number);
+  const [h2, m2] = b.split(':').map(Number);
+  if ([h1, m1, h2, m2].some(Number.isNaN)) return '';
+  let t = h2 * 60 + m2 - (h1 * 60 + m1);
+  if (t < 0) t += 1440;
+  return { h: Math.floor(t / 60), m: t % 60 };
+}
+
+// Size class for long city names: s1 (short) … s4 (very long)
+function sizeClass(...names) {
+  const n = Math.max(...names.map((s) => String(s || '').length));
+  return n > 18 ? 's4' : n > 13 ? 's3' : n > 9 ? 's2' : 's1';
+}
+
+export function viewModel(d) {
+  const p = dateParts(d.date);
+  const dur = duration(d.dep, d.arr);
+  return {
+    op: d.operator || '',
+    from: d.from || 'Origin',
+    to: d.to || 'Destination',
+    fc: cityCode(d.from),
+    tc: cityCode(d.to),
+    dateLong: p ? `${pad(p.d)} ${MONTHS[p.mo - 1]} ${p.y}` : '— — —',
+    dateShort: p ? `${pad(p.d)} ${MONTHS[p.mo - 1]}` : '— —',
+    dateDot: p ? `${p.y}.${pad(p.mo)}.${pad(p.d)}` : '----.--.--',
+    dateMD: p ? `${pad(p.mo)}.${pad(p.d)}` : '--.--',
+    dateDash: p ? `${pad(p.d)}-${pad(p.mo)}-${p.y}` : '--------',
+    dow: p ? p.dow : '',
+    dep: d.dep || '--:--',
+    arr: d.arr || '--:--',
+    durText: dur ? `${dur.h}H ${pad(dur.m)}M` : '',
+    durClock: dur ? `${pad(dur.h)}:${pad(dur.m)}` : '--:--',
+    seat: d.seat || 'FREE',
+    ref: d.ref || '—',
+    pax: d.passenger || '',
+    serial: d.serial || '000000',
+  };
+}
+
+function barcode(bc, souvenirHtml) {
+  if (!bc) return `<div class="souvenir">${souvenirHtml}</div>`;
+  const wide = bc.ratio > 1.6 ? ' wide' : '';
+  return `<div class="bc${wide}"><img src="${bc.url}" alt="Ticket barcode"></div>`;
+}
+
+// Small deterministic wobble so typed values look hand-fed into a typewriter
+const WOBBLE = [
+  [-0.6, 1, 0], [0.4, -1, 1], [-0.2, 2, 0], [0.7, 0, -1],
+  [-0.4, 1, 1], [0.3, -2, 0], [-0.7, 0, 1], [0.5, 1, -1],
+];
+const typed = (text, i) => {
+  const [r, dx, dy] = WOBBLE[i % WOBBLE.length];
+  return `<span class="typed" style="--r:${r}deg;--dx:${dx}px;--dy:${dy}px">${esc(text)}</span>`;
+};
+
+/* ---------------- templates ---------------- */
+
+function jetage(v, bc) {
+  const cells = [
+    ['Date', v.dateLong], ['Departs', v.dep], ['Arrives', v.arr], ['Seat', v.seat],
+    ['Carrier', v.op || '—'], ['Passenger', v.pax || '—'], ['Booking ref', v.ref], ['Ticket Nº', v.serial],
+  ];
+  return `
+  <div class="ticket t-jetage">
+    <div class="ja-main">
+      <div class="ja-band"></div>
+      <div class="ja-head"><span>Passenger ticket and baggage check</span><b class="ellip">${esc(v.op)}</b></div>
+      <div class="ja-route">
+        <div class="ja-city"><div class="ja-code">${esc(v.fc)}</div><div class="ja-name ellip">${esc(v.from)}</div></div>
+        <div class="ja-path">${v.durText ? `<span class="ja-dur">${esc(v.durText)}</span>` : ''}</div>
+        <div class="ja-city"><div class="ja-code">${esc(v.tc)}</div><div class="ja-name ellip">${esc(v.to)}</div></div>
+      </div>
+      <div class="ja-grid">
+        ${cells.map(([l, val], i) => `<div class="ja-cell"><span class="lbl">${l}</span>${typed(val, i)}</div>`).join('')}
+      </div>
+      <div class="ja-foot"><span>Not transferable · good for passage on date shown</span><span>${esc(v.dow)}</span></div>
+    </div>
+    <div class="ja-stub">
+      <div class="ja-band"></div>
+      <div class="ja-stub-title">Passenger coupon</div>
+      <div class="ja-stub-route">${esc(v.fc)} · ${esc(v.tc)}</div>
+      ${barcode(bc, 'Souvenir<small>not valid for travel</small>')}
+      <div class="ja-stub-meta">
+        <div><span class="lbl">Date</span>${typed(v.dateShort, 2)}</div>
+        <div><span class="lbl">Seat</span>${typed(v.seat, 5)}</div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function kippu(v, bc) {
+  return `
+  <div class="ticket t-kippu ${sizeClass(v.from, v.to)}">
+    <div class="kp-top">
+      <span class="kp-kind">乗車券</span>
+      <span class="kp-op ellip">${esc(v.op || 'Ticket')}</span>
+      <span class="kp-no">No.${esc(v.serial)}</span>
+    </div>
+    <div class="kp-body">
+      <div class="kp-left">
+        <div class="kp-route">
+          <div class="kp-st">${esc(v.from)}<small>${esc(v.fc)}</small></div>
+          <div class="kp-arrow">▶</div>
+          <div class="kp-st">${esc(v.to)}<small>${esc(v.tc)}</small></div>
+        </div>
+        <div class="kp-info">
+          <div><b>${esc(v.dateDot)}</b><small>当日限り有効</small></div>
+          <div>${esc(v.dep)} 発 → ${esc(v.arr)} 着</div>
+          <div>SEAT <b>${esc(v.seat)}</b> · REF ${esc(v.ref)}</div>
+        </div>
+      </div>
+      <div class="kp-right">${barcode(bc, 'SOUVENIR<small>not valid for travel</small>')}</div>
+    </div>
+    <div class="kp-stamp"><span>${esc(v.fc)}</span><b>${esc(v.dateMD)}</b><span>CHECKED</span></div>
+  </div>`;
+}
+
+function admit(v, bc) {
+  const op = v.op ? ` ★ ${esc(v.op.toUpperCase())}` : '';
+  return `
+  <div class="ticket t-admit ${sizeClass(v.from, v.to)}">
+    <div class="ad-stub">
+      <span class="vert ad-big">Admit one</span>
+      <span class="vert ad-serial">Nº ${esc(v.serial)}</span>
+    </div>
+    <div class="ad-main">
+      <div class="ad-kicker ellip">★ ONE WAY${op} ★</div>
+      <div class="ad-title">
+        <span class="ellip">${esc(v.from)}</span>
+        <span class="ellip"><span class="arr">→</span>${esc(v.to)}</span>
+      </div>
+      <div class="ad-row">
+        <div><small>${esc(v.dow) || 'DATE'}</small><b>${esc(v.dateShort)}</b></div>
+        <div><small>DOORS</small><b>${esc(v.dep)}</b></div>
+        <div><small>SEAT</small><b>${esc(v.seat)}</b></div>
+        <div><small>REF</small><b class="ellip">${esc(v.ref)}</b></div>
+      </div>
+    </div>
+    <div class="ad-side">${barcode(bc, 'SOUVENIR<small>not valid for travel</small>')}</div>
+  </div>`;
+}
+
+// 16×9 pixel bus, drawn with box-shadows (4px per pixel)
+const BUS = [
+  ' YYYYYYYYYYYYYY ',
+  'YYYYYYYYYYYYYYYY',
+  'YCCYCCYCCYCCYCCY',
+  'YCCYCCYCCYCCYCCY',
+  'YYYYYYYYYYYYYYYL',
+  'YOOOOOOOOOOOOOOY',
+  'YYYYYYYYYYYYYYYY',
+  '  KK        KK  ',
+  '  KK        KK  ',
+];
+const BUS_COLORS = { Y: '#ffd23f', C: '#3cf0ff', O: '#ff4fa3', K: '#c9c9e8', L: '#fff7c2' };
+const PX = 4;
+const busShadow = BUS.flatMap((row, y) =>
+  [...row].map((ch, x) => (BUS_COLORS[ch] ? `${x * PX}px ${y * PX}px 0 ${BUS_COLORS[ch]}` : null)).filter(Boolean),
+).join(',');
+
+function pixel(v, bc) {
+  const stats = [
+    ['DATE', v.dateDash], ['SEAT', v.seat],
+    ['START', v.dep], ['GOAL', v.arr],
+    ['TIME', v.durClock], ['P1', v.pax ? v.pax.toUpperCase() : 'YOU'],
+  ];
+  return `
+  <div class="ticket t-pixel ${sizeClass(v.from, v.to)}">
+    <div class="px-left">
+      <div class="px-top"><span class="pink">★ STAGE 1-1</span><span class="cyan ellip">1UP ${esc(v.op.toUpperCase())}</span></div>
+      <div class="px-route">
+        <div class="px-city yel">${esc(v.from)}</div>
+        <div class="px-road"><div class="px-bus" style="width:${16 * PX}px;height:${9 * PX}px"><i style="box-shadow:${busShadow}"></i></div></div>
+        <div class="px-city grn">${esc(v.to)}</div>
+      </div>
+      <div class="px-stats">
+        ${stats.map(([k, val]) => `<span class="dim">${k}</span><span class="v">${esc(val)}</span>`).join('')}
+      </div>
+      <div class="px-foot"><span class="yel">▶ PRESS START TO BOARD</span><span class="dim">CODE ${esc(v.ref)}</span></div>
+    </div>
+    <div class="px-right">${barcode(bc, 'SOUVENIR<small>NOT VALID<br>FOR TRAVEL</small>')}</div>
+  </div>`;
+}
+
+const TEMPLATES = { jetage, kippu, admit, pixel };
+
+export function renderTicket(style, data, bc) {
+  const t = TEMPLATES[style] || jetage;
+  return t(viewModel(data), bc).trim();
+}

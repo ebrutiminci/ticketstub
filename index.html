@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ticketstub · turn travel tickets into keepsakes</title>
+  <meta name="description" content="Turn boring PDF bus, train and flight tickets into retro keepsake tickets. Runs entirely in your browser.">
+
+  <!-- Fonts (Fontsource via jsDelivr) -->
+  <link rel="stylesheet" crossorigin="anonymous" href="https://cdn.jsdelivr.net/npm/@fontsource/space-grotesk@5/400.css">
+  <link rel="stylesheet" crossorigin="anonymous" href="https://cdn.jsdelivr.net/npm/@fontsource/space-grotesk@5/500.css">
+  <link rel="stylesheet" crossorigin="anonymous" href="https://cdn.jsdelivr.net/npm/@fontsource/space-grotesk@5/700.css">
+  <link rel="stylesheet" crossorigin="anonymous" href="https://cdn.jsdelivr.net/npm/@fontsource/dm-serif-display@5/index.css">
+  <link rel="stylesheet" crossorigin="anonymous" href="https://cdn.jsdelivr.net/npm/@fontsource/bebas-neue@5/index.css">
+  <link rel="stylesheet" crossorigin="anonymous" href="https://cdn.jsdelivr.net/npm/@fontsource/special-elite@5/index.css">
+  <link rel="stylesheet" crossorigin="anonymous" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5/400.css">
+  <link rel="stylesheet" crossorigin="anonymous" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5/700.css">
+  <link rel="stylesheet" crossorigin="anonymous" href="https://cdn.jsdelivr.net/npm/@fontsource/press-start-2p@5/index.css">
+
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/tickets.css">
+
+  <!-- Libraries -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="logo" aria-hidden="true"></span>ticketstub</div>
+    <p class="tag">Turn boring PDF tickets into keepsakes. <span>Nothing leaves your browser.</span></p>
+  </header>
+
+  <main class="layout">
+    <section class="panel">
+      <div class="step">
+        <h2><span>1</span>Drop your ticket</h2>
+        <label id="drop" class="drop">
+          <input type="file" id="file" accept="application/pdf,image/*" hidden>
+          <strong>Drop a PDF or screenshot here</strong>
+          <small>FlixBus, trains, flights… or click to choose</small>
+        </label>
+        <p id="status" class="status" role="status">Showing a sample ticket.</p>
+      </div>
+
+      <div class="step">
+        <h2><span>2</span>Check the details</h2>
+        <form id="fields" class="fields" autocomplete="off">
+          <label class="wide">Carrier<input data-key="operator" placeholder="FlixBus"></label>
+          <label>From<input data-key="from" placeholder="Ljubljana"></label>
+          <label>To<input data-key="to" placeholder="Venezia"></label>
+          <label>Date<input data-key="date" type="date"></label>
+          <label>Seat<input data-key="seat" placeholder="14C"></label>
+          <label>Departs<input data-key="dep" type="time"></label>
+          <label>Arrives<input data-key="arr" type="time"></label>
+          <label>Booking ref<input data-key="ref" placeholder="3141592653"></label>
+          <label>Passenger<input data-key="passenger" placeholder="optional"></label>
+        </form>
+        <div class="bcbox">
+          <img id="bcPreview" alt="" hidden>
+          <div>
+            <label class="check"><input type="checkbox" id="showBc" checked> Put the barcode on the ticket</label>
+            <p id="bcNote" class="note"></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="step">
+        <h2><span>3</span>Pick a style</h2>
+        <div id="styles" class="styles"></div>
+      </div>
+
+      <div class="step actions">
+        <button id="dlPng" class="btn primary" type="button">Download PNG</button>
+        <button id="dlStory" class="btn" type="button">Story 9:16</button>
+        <button id="share" class="btn" type="button" hidden>Share</button>
+      </div>
+    </section>
+
+    <section class="stage" id="stage">
+      <div class="scale-box" id="scaleBox"><div id="ticketHost"></div></div>
+      <p class="fine">Keep your original ticket as well. The barcode is copied pixel for pixel, but an operator can still ask for their own format.</p>
+    </section>
+  </main>
+
+  <footer class="foot">
+    Your file is read on this device only. Carrier names are shown as plain text; ticketstub is not affiliated with any carrier.
+  </footer>
+</body>
+</html>
