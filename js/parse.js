@@ -285,7 +285,38 @@ function findArrow(L) {
   return null;
 }
 
-// a table row like "Ljubljana 16.12.2026 07:42 IR 318"
+// an itinerary table with a header like "Date  Station/Transfer  Arrival  Departure  …".
+// Each following row starts with a place, then a time. Beats an arrow, because the
+// arrow is often the train's whole route (Žilina → Prague) and not the passenger's.
+const ARR_WORD = /(arrival|arrives|ankunft|příjezd|prichod|príchod|varış|arrivo|arrivée|llegada|prihod)/i;
+const DEP_WORD = /(departure|departs|abfahrt|odjezd|odchod|kalkış|partenza|départ|salida|odhod)/i;
+function findStationTable(R) {
+  const hdr = R.findIndex((r) => ARR_WORD.test(r) && DEP_WORD.test(r) && r.length < 160 && !/your/i.test(r));
+  if (hdr < 0) return { stops: [], seat: '' };
+  const re = new RegExp(`^(\\p{L}[\\p{L}\\p{N} .,()'/-]*?)\\s+(${T})`, 'u');
+  const stops = [];
+  let seat = '';
+  for (let i = hdr + 1; i < Math.min(R.length, hdr + 12); i++) {
+    const r = R[i]
+      .replace(/^(mon|tue|wed|thu|fri|sat|sun|pon|úte|ute|stř|str|čtv|ctv|pát|pat|sob|ned|mo|di|mi|do|fr|sa|so)\p{L}*\.?,?\s+/iu, '')
+      .replace(/^\d{1,2}\s?[./]\s?\d{1,2}\s?[./]\s?(\d{2,4})?\s*/, '');
+    const m = re.exec(r);
+    if (!m) {
+      if (stops.length) break;
+      continue;
+    }
+    if (!placeOk(m[1])) continue;
+    stops.push({ place: m[1], time: normTime(m[2]) });
+    // "… Coach/Seats" column: "1/14" at the end of the row
+    if (!seat && /(coach|car|wagen|vůz|vuz|vagón|vagon)\s*\/\s*(seat|platz|místo|misto|miesto)/i.test(R[hdr])) {
+      const s2 = /(\d{1,3})\s*\/\s*(\d{1,3}[A-Z]?)\s*$/.exec(R[i]);
+      if (s2) seat = s2[2];
+    }
+  }
+  return { stops, seat };
+}
+
+// a table row like "Ljubljana 16.12.2026 07:42 IR 318\"
 function findTableStops(rows) {
   const re = new RegExp(`^(\\p{L}[\\p{L}\\p{N} .()'/-]*?)\\s+\\d{1,2}\\.\\d{1,2}\\.(?:\\d{2,4})?\\s+(${T})`, 'u');
   const stops = [];
@@ -339,7 +370,7 @@ function labelValue(L, labels, { same, next = same, ahead = 1, ok = () => true }
 
 const LABEL_SEAT = 'seat|sitzplatz|platz|koltuk|posto|place|sedež|sedez|asiento|sitz';
 const LABEL_REF =
-  'zur buchung|ticketcode|ticket code|confirmation code|booking number|booking reference|booking code|booking id|booking no|reservation number|reservation code|confirmation number|confirmation code|order number|ticket number|buchungsnummer|buchungscode|auftragsnummer|rezervasyon|pnr|codice prenotazione|référence|reference|localizador|številka rezervacije|ref';
+  'zur buchung|ticketcode|ticket code|electronic ticket|e-ticket|elektronická jízdenka|confirmation code|booking number|booking reference|booking code|booking id|booking no|reservation number|reservation code|confirmation number|confirmation code|order number|ticket number|buchungsnummer|buchungscode|auftragsnummer|rezervasyon|pnr|codice prenotazione|référence|reference|localizador|številka rezervacije|ref';
 const LABEL_PAX =
   'passengers|passenger|travellers|traveller|traveler|fahrgast|reisender|reisende|yolcu adı|yolcu|passeggero|passager|potnik|pasajero|name|adults|adult|erwachsene|erwachsener|yetişkin|adulto|adulte|odrasli|odrasla oseba';
 const NOT_A_NAME =
@@ -383,10 +414,15 @@ export function parseFields(lines, today, rows = lines) {
   const stops = findStops(L);
   const placed = stops.filter((s) => s.place);
   const table = findTableStops(R);
+  const stations = findStationTable(R);
+  const st = stations.stops.length > 1 ? stations.stops : null;
   const arrow = findArrow(R) || findArrow(L);
-  f.from = cleanCity(findLabeledPlace(L, LABEL_FROM) || (arrow && arrow.from) || (placed[0] && placed[0].place) || (table[0] && table[0].place));
+  f.from = cleanCity(
+    findLabeledPlace(L, LABEL_FROM) || (st && st[0].place) || (arrow && arrow.from) || (placed[0] && placed[0].place) || (table[0] && table[0].place),
+  );
   f.to = cleanCity(
     findLabeledPlace(L, LABEL_TO) ||
+      (st && st[st.length - 1].place) ||
       (arrow && arrow.to) ||
       (placed.length > 1 && placed[placed.length - 1].place) ||
       (table.length > 1 && table[table.length - 1].place),
@@ -402,7 +438,10 @@ export function parseFields(lines, today, rows = lines) {
     if (before) aDep = normTime(before[1]);
     if (after) aArr = normTime(after[1]);
   }
-  if (range) {
+  if (st) {
+    f.dep = st[0].time;
+    f.arr = st[st.length - 1].time;
+  } else if (range) {
     f.dep = normTime(range[1]);
     f.arr = normTime(range[2]);
   } else if (aDep || aArr) {
@@ -436,6 +475,7 @@ export function parseFields(lines, today, rows = lines) {
     ok: (v) => !NOT_A_NAME.test(v),
   });
 
+  if (!f.seat && stations.seat) f.seat = stations.seat;
   if (f.seat) f.seat = f.seat.replace(/\s/g, '');
   if (f.ref) f.ref = f.ref.replace(/\s/g, '');
   if (pax) f.passenger = pax === pax.toLowerCase() || pax === pax.toUpperCase() ? titleCase(pax) : pax;
@@ -537,13 +577,26 @@ function findProperty(L) {
   }
   for (const l of L) {
     if (l.length < 4 || l.length > 60 || /^\d/.test(l)) continue;
-    if (PROPERTY_RE.test(l) && !NOT_PROPERTY.test(l)) return l.replace(/[★☆*]+/g, '').trim();
+    if (PROPERTY_RE.test(l) && !NOT_PROPERTY.test(l)) return l.replace(/[★☆*]+/g, '').split(/\s[-–—|]\s/)[0].trim();
   }
   return '';
 }
 
 const WEEKDAY_OR_MONTH = /^(mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|pzt|sal|çar|per|cum|cmt|paz|mo|di|mi|do|fr|sa|so)/i;
 function findStayCity(L) {
+  const POST = /(?:\b[A-Z]{1,2}-?)?\b\d{3}\s?\d{2}\b|\b\d{4,5}\b/;
+  for (const l of L) {
+    const m = /^(?:address|adresa|adresse|indirizzo|adres|dirección|naslov)\s*[:：]\s*(.+)$/i.exec(l);
+    if (!m) continue;
+    const parts = m[1].split(',').map((x) => x.trim()).filter(Boolean);
+    // skip the street (first part) and the country (last part, when there are 3+ parts)
+    const body = parts.length > 2 ? parts.slice(1, -1) : parts.slice(1);
+    const withPost = body.filter((x) => POST.test(x) && /\p{L}{3,}/u.test(x.replace(POST, '')));
+    const plain = body.filter((x) => /\p{L}{3,}/u.test(x) && !/\d/.test(x));
+    const pick = withPost.at(-1) || plain.at(-1) || parts.at(-1);
+    const city = cleanCity(pick.replace(POST, ' ').replace(/\d+/g, ' '));
+    if (city) return city;
+  }
   for (const l of L) {
     if (dateInLine(l)) continue;
     const m = /(?<![\d-])\d{4,5}\s+(\p{Lu}[\p{L}'’-]+(?:[ -]\p{Lu}[\p{L}'’-]+)?)/u.exec(l);
@@ -558,7 +611,7 @@ function findRoom(L) {
   for (const l of L) {
     const t = l.replace(/^\d+\s*[x×]\s*/i, '').trim();
     if (t.length > 60 || NOT_PROPERTY.test(t.replace(/room/i, ''))) continue;
-    if (kind.test(t) && noun.test(t)) return t;
+    if (noun.test(t) && (kind.test(t) || /\bbed in\b|\d+-bed|dormitor/i.test(t))) return t;
   }
   return '';
 }
@@ -572,6 +625,30 @@ function findGuests(text) {
 
 const LABEL_GUEST = 'guest name|lead guest|main guest|booked by|guest|misafir adı|misafir|gast|ospite|client|huésped|gost|name';
 
+function bookingColumns(L, today) {
+  const h = L.findIndex((l, i) => CHECKIN_RE.test(l) && L.slice(i, i + 3).some((x) => CHECKOUT_RE.test(x)));
+  if (h < 0) return null;
+  const win = L.slice(h, h + 24);
+  const days = [], months = [], ranges = [];
+  const rangeRe = new RegExp(`^(${T})\\s*[-–]\\s*(${T})$`);
+  for (const l of win) {
+    if (/^\d{1,2}$/.test(l) && +l >= 1 && +l <= 31) days.push(+l);
+    else if (/^\p{L}{3,}$/u.test(l) && monthFromWord(l)) months.push(monthFromWord(l));
+    else if (rangeRe.test(l)) ranges.push(rangeRe.exec(l));
+  }
+  if (days.length < 2 || !months.length) return null;
+  const next = (day, mo) => {
+    let y = today.getFullYear();
+    if (new Date(y, mo - 1, day) < new Date(y, today.getMonth(), today.getDate() - 1)) y++;
+    return iso(y, mo, day);
+  };
+  const out = { checkin: next(days[0], months[0]), checkout: next(days[1], months[1] || months[0]) };
+  if (out.checkout < out.checkin) out.checkout = iso(+out.checkout.slice(0, 4) + 1, +out.checkout.slice(5, 7), +out.checkout.slice(8, 10));
+  if (ranges[0]) out.checkinTime = normTime(ranges[0][1]); // check-in from
+  if (ranges[1]) out.checkoutTime = normTime(ranges[1][2]); // check-out until
+  return out;
+}
+
 export function parseStay(lines, today = new Date(), rows = lines) {
   const L = lines.map((s) => String(s).replace(/\s+/g, ' ').trim()).filter(Boolean);
   const R = rows.map((s) => String(s).replace(/\s+/g, ' ').trim()).filter(Boolean);
@@ -581,14 +658,19 @@ export function parseStay(lines, today = new Date(), rows = lines) {
   // platform it was booked on (shown as "Booked via")
   for (const name of STAY_PLATFORMS) if (new RegExp(reEsc(name), 'i').test(text)) { f.platform = name; break; }
 
+  // Booking.com layout: CHECK-IN | CHECK-OUT header, then day numbers, month names,
+  // weekdays and "15:00 - 22:00" ranges stacked in columns underneath
+  const col = bookingColumns(L, today);
+  if (col) Object.assign(f, col);
+
   // dates: first two dates after the check-in label are check-in and check-out
   // (works for "Check-in: Fri 18 Dec" lines and for side-by-side columns)
   const win = windowAfter(L, CHECKIN_RE, 12);
   let dates = win.flatMap((l) => datesInLine(l, today));
   if (dates.length < 2) dates = L.filter((l) => !NOT_TRAVEL_DATE.test(l)).flatMap((l) => datesInLine(l, today));
   dates = [...new Set(dates)];
-  if (dates[0]) f.checkin = dates[0];
-  if (dates[1]) f.checkout = dates[1];
+  if (dates[0] && !f.checkin) f.checkin = dates[0];
+  if (dates[1] && !f.checkout) f.checkout = dates[1];
   if (f.checkin && f.checkout && f.checkout < f.checkin) [f.checkin, f.checkout] = [f.checkout, f.checkin];
 
   // times: "from 14:00" for check-in, "until 11:00" for check-out
@@ -599,8 +681,8 @@ export function parseStay(lines, today = new Date(), rows = lines) {
   const ciTimes = ciWin.flatMap(timesIn);
   const coTimes = coWin.flatMap(timesIn);
   const before = (t, re) => re.test(t.line.slice(Math.max(0, t.i - 14), t.i));
-  f.checkinTime = (ciTimes.find((t) => before(t, FROM)) || ciTimes.find((t) => !before(t, UNTIL)) || {}).t;
-  f.checkoutTime = (coTimes.find((t) => before(t, UNTIL)) || coTimes.find((t) => !before(t, FROM) && t.t !== f.checkinTime) || {}).t;
+  f.checkinTime ||= (ciTimes.find((t) => before(t, FROM)) || ciTimes.find((t) => !before(t, UNTIL)) || {}).t;
+  f.checkoutTime ||= (coTimes.find((t) => before(t, UNTIL)) || coTimes.find((t) => !before(t, FROM) && t.t !== f.checkinTime) || {}).t;
 
   f.property = findProperty(L);
   f.city = findStayCity(L);

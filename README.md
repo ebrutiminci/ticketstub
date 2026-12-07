@@ -23,6 +23,14 @@ Then open the printed URL. (Opening `index.html` straight from disk won't work, 
 
 To publish: Settings → Pages → Deploy from branch → `main` / root.
 
+## Tests
+
+```sh
+node tests/parse.test.mjs
+```
+
+The samples are made up. Never commit real tickets: they hold names, booking numbers and PIN codes.
+
 ## How it works
 
 | File | What it does |
