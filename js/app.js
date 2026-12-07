@@ -46,7 +46,7 @@ const state = {
   style: 'transfer',
   lastStyle: { travel: 'transfer', stay: 'luggage' },
   data: { ...SAMPLE, ...SAMPLE_STAY },
-  barcode: globalThis.qrcode ? sampleQr('TICKETSTUB SAMPLE - NOT A REAL TICKET') : null,
+  barcode: globalThis.qrcode ? sampleQr('https://ticketstub.vercel.app') : null,
   showBarcode: true,
   sample: true,
 };
@@ -127,7 +127,7 @@ function updateBarcodeUi(sample = false) {
     bcPreview.hidden = false;
     showBc.disabled = false;
     const kind = { qr_code: 'QR code', aztec: 'Aztec code', pdf417: 'PDF417 barcode', data_matrix: 'Data Matrix' }[state.barcode.format] || 'barcode';
-    bcNote.textContent = sample ? 'Sample QR, not a real ticket.' : `Found a ${kind}. It is copied unchanged, so it should still scan.`;
+    bcNote.textContent = sample ? 'Sample QR: it opens ticketstub.vercel.app.' : `Found a ${kind}. It is copied unchanged, so it should still scan.`;
   } else {
     bcPreview.hidden = true;
     showBc.disabled = true;
